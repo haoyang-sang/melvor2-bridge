@@ -85,6 +85,6 @@ static class Quests
         var lacks = task.Costs == null || task.CostsMet ? [] : task.Costs.Items.Where(i => w.Bank.Inventory.GetQuantity(i.Item) < i.Quantity)
             .Select(i => $"{w.Bank.Inventory.GetQuantity(i.Item)} of {i.Quantity} {i.Item.DisplayName}").ToList();
         var goals = task.ActiveGoals.Where(g => !g.IsComplete).Select(g => $"{g.GetBaseDescription()} ({g.CurrentProgress:0}/{g.MaxProgress:0})");
-        return "still needs " + string.Join(", ", lacks.Concat(goals));
+        return Plain("still needs " + string.Join(", ", lacks.Concat(goals)));
     }
 }

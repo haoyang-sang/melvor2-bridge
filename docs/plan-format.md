@@ -44,6 +44,9 @@ steps:                          # 1 to 200 steps, followed from the top
 | `name` | What the step is called in the status and the log. Left out, it is the action id (`Mining/Copper`, then `Mining/Copper#2` for a second one). |
 | `if_fails` | What to do when the step cannot start (locked, materials missing): `skip` (default) or `pause`. |
 
+Hunting needs traps in the bank. When none is chosen for the animal, or the chosen kind has run out, the step takes the
+best kind that is there.
+
 ### `run` steps: a command, once
 
 | `run` | `with` |
@@ -58,7 +61,7 @@ steps:                          # 1 to 200 steps, followed from the top
 | `prayer` | `id`, `enabled` (true or false) |
 | `farm_do` | `do` (harvest, water, compost, plant or buy), `plot` (an id or `all`), `recipe` for plant |
 | `ranch_do` | `do` (buy_land, build, add, pet or repair), `land` (an id from `melvor2 ranch`), `with`: the pen to build or upgrade to, or the animal to add |
-| `quest_do` | `quest` (an id from `melvor2 quests`): starts it, hands in what its step wants from the bank, or claims its rewards |
+| `quest_do` | `quest` (an id from `melvor2 quests`): starts it (and hands in what its first step wants), hands in what its step wants from the bank, or claims its rewards |
 | `select_bait` | `item`: the fishing bait to use |
 
 `if_fails` for a `run` step is `pause` by default: a plan that could not sell or equip something stops and says so.

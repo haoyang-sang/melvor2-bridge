@@ -1,123 +1,110 @@
 character: Insubordinate
-goal: Act 1, quest 5 (quests 1 to 4 are claimed), Rocky Rumble
+goal: Act 1, quest 6 (quests 1 to 5 are claimed), Dungeon Breakout
 safety:
   min_health: 50
 upkeep:
   farm:
-    # Best Farming XP per hour first. Strawberry (level 21) is also what quest 7 needs for its cakes.
-    plant: {Allotments: [Strawberry, Lettuce, Onion, Potato]}
+    # Best Farming XP per hour first. Quest 7 can use Strawberries (level 21), quest 8 needs 200 Sourweed (level 15)
+    # and 200 Mantalyme (level 25), 100 to a harvest.
+    plant:
+      Allotments: [Strawberry, Lettuce, Onion, Potato]
+      Herbs: [MantalymeHerb, SourweedHerb, PenrilHerb]
   ranch:
-    # Wool for rope and wizard clothes. The pen on Land1 has room for 2.
+    # Wool for rope. The pen on Land1 has room for 2.
     animals: {Sheep: 2}
     keep_gold: 1000
 steps:
-  # Quest 5, Rocky Rumble: 1) make Sulfur Protection Gloves, hand in 25 Volatile Fire Runes, 2) beat 5 Grumpy Golems,
-  # 3) hand in 10 Steel Rock Anchors, make 10 Canyon Supports. What is made only counts once its step has begun.
-  # (Done: the quest is started, the sulfur gloves are made and on the Mining toolbelt, Crafting 18.)
+  # Quest 6, Dungeon Breakout: 1) hand in 10 Silver Bars, 2) cut the wall, make the Reinforced Woodcutter's Axe
+  # (25 Steel Bars, 25 Willow Logs, 25 Thornback Lizard Spikes) and cut the wall again with it.
+  # (Done: started, which also handed in the silver.)
+  - do: Woodcutting/FortressWall1
+    for: 10m
+    if_fails: pause
+    until: {have: {Willow Log: 20}}
 
-  # Crafting 25, with the leather from the cows.
-  - do: Crafting/Topaz
+  # Traps. An animal takes about 2 or 3 of them. 3 String to a trap, 50 for the axe binding.
+  - do: Woodcutting/FlaxBush
+    for: 30m
+    until: {have: {Flax: 126}}
+  - do: Woodcutting/OakTree
+    for: 20m
+    until: {have: {Oak Log: 30}}
+  - do: Crafting/String
+    for: 15m
+    until: {have: {String: 378}}
+  - {run: buy, with: {id: BasicAxeBinding}, name: buy the axe binding, if_fails: skip}
+  - do: Crafting/BasicSnare
+    for: 10m
+    until: {have: {Basic Snare: 85}}
+  - do: Crafting/BasicSmallBirdCatcher
     for: 5m
-  - do: Crafting/SilverTopazAmulet
-    for: 10m
-    until: {level: {Crafting: 20}}
-  - do: Crafting/HardLeatherShield
-    for: 30m
-    until: {level: {Crafting: 20}}
-  - do: Crafting/HardLeatherChaps
-    for: 1h
-    until: {level: {Crafting: 22}}
-  - do: Crafting/HardLeatherBody
-    for: 1h
-    until: {level: {Crafting: 25}}
-  - {run: sell, with: {item: Leather Body, quantity: all}, name: sell leather bodies, if_fails: skip}
-  - {run: sell, with: {item: Hard Leather Vambraces, quantity: all}, name: sell vambraces, if_fails: skip}
-  - {run: sell, with: {item: Hard Leather Cowl, quantity: all}, name: sell cowls, if_fails: skip}
-  - {run: sell, with: {item: Silver Topaz Amulet, quantity: 13}, name: sell amulets, if_fails: skip}
-  - {run: sell, with: {item: Hard Leather Shield, quantity: all}, name: sell shields, if_fails: skip}
-  - {run: sell, with: {item: Hard Leather Chaps, quantity: all}, name: sell hard chaps, if_fails: skip}
-  - {run: sell, with: {item: Hard Leather Body, quantity: all}, name: sell hard bodies, if_fails: skip}
-
-  # Rope: 50 for the supports, 14 in the bank. Golbin Ambushers drop 3 to 5 at a time, about 1 in 3 kills on average.
-  # The sheep would need about 7 hours for the same.
-  - {run: select_food, with: {item: Sardine, for: Combat}, name: sardines for the ambushers}
-  - do: Combat/GolbinForest/GolbinAmbusher
-    for: 2h
-    until: {have: {Rope: 50}}
-
-  # Runecrafting 20: Water, then Earth Runes (3 XP per essence), and Earth Wands from the orbs in the bank (27 XP each).
-  - do: Mining/RuneEssence
-    for: 3h
-    until: {have: {Rune Essence: 1300}}
-  - do: Runecrafting/WaterRune
-    for: 1h
-    until: {level: {Runecrafting: 10}}
-  - do: Runecrafting/EarthRune
-    name: runes for the wands
-    for: 30m
-    until: {have: {Earth Rune: 150}}
-  - do: Runecrafting/EarthWand
-    for: 10m
-  - do: Runecrafting/EarthRune
-    name: runes to level 20
-    for: 2h
-    until: {level: {Runecrafting: 20}}
-  - do: Mining/RuneEssence
-    name: essence for what is missing
-    for: 1h
-    until: {level: {Runecrafting: 20}, have: {Rune Essence: 200}}
-  - do: Runecrafting/EarthRune
-    name: last runes to level 20
-    for: 30m
-    until: {level: {Runecrafting: 20}}
-  - {run: sell, with: {item: Earth Wand, quantity: all}, name: sell wands, if_fails: skip}
-  - do: Mining/RuneEssence
-    name: essence for the fire runes
-    for: 10m
-    until: {have: {Rune Essence: 25, Fire Rune: 25}}
-  - do: Runecrafting/FireRune
-    for: 5m
-    until: {have: {Fire Rune: 25}}
-  - do: Mining/Sulfur
-    for: 4h
-    if_fails: pause
-    until: {have: {Sulfur: 125}}
-  - do: Runecrafting/VolatileFireRune
-    for: 10m
-    if_fails: pause
-    until: {have: {Volatile Fire Rune: 25}}
-  - {run: quest_do, with: {quest: MQ5}, name: q5 give the runes}
-
-  # Grumpy Golems (level 25) are weak to the mallet. Trout heals 152.
-  - {run: select_food, with: {item: Trout, for: Combat}, name: eat trout}
-  - do: Combat/QuestRockyRumble/GrumpyGolem
-    for: 1h
-    if_fails: pause
-    until: {quest: MQ5/2}
-  - {run: select_food, with: {item: Sardine, for: Combat}, name: back to sardines, if_fails: skip}
-
-  # Anchors: 100 Steel Bars and 200 Coal. Supports: 50 Rope, 100 Willow Logs, 100 Steel Bars.
-  - do: Smithing/SteelRockAnchor
-    for: 10m
-    if_fails: pause
-    until: {have: {Steel Rock Anchor: 10}}
-  - {run: quest_do, with: {quest: MQ5}, name: q5 give the anchors}
-  - do: Woodcutting/WillowTree
-    for: 1h
-    until: {have: {Willow Log: 100}}
-  - do: Fishing/PierWalk
-    name: fish until the rope or wool is there
-    for: 4h
-    until: {have: {Wool: 24, Rope: 50}}
+    until: {have: {Basic Small Bird Catcher: 28}}
   - do: Crafting/Rope
+    for: 2m
+    until: {have: {Rope: 10}}
+  - do: Crafting/BasicNet
     for: 5m
-    until: {have: {Rope: 50}}
-  - do: Crafting/CanyonSupport
+    until: {have: {Basic Net: 10}}
+
+  # Hunting 23, the best XP per hour at each level. The birds also drop the herb seeds that quest 8 needs.
+  - do: Hunting/WildChicken
+    for: 1h
+    until: {level: {Hunting: 5}}
+  - do: Hunting/WildCow
+    for: 1h
+    until: {level: {Hunting: 10}}
+  - do: Hunting/GreentailBird
+    for: 1h
+    until: {level: {Hunting: 15}}
+  - do: Hunting/WildCow
+    name: cows if the bird traps ran out
+    for: 1h
+    until: {level: {Hunting: 15}}
+  - {run: farm_do, with: {do: buy, plot: Herb1}, name: buy a herb plot, if_fails: skip}
+  - do: Hunting/BushlandRabbit
+    for: 2h
+    until: {level: {Hunting: 23}}
+
+  # In case the snares ran out before level 23.
+  - do: Woodcutting/FlaxBush
+    name: flax for more snares
+    for: 15m
+    until: {level: {Hunting: 23}, have: {Flax: 30}}
+  - do: Crafting/String
+    name: string for more snares
+    for: 5m
+    until: {level: {Hunting: 23}, have: {String: 90}}
+  - do: Crafting/BasicSnare
+    name: more snares
+    for: 5m
+    until: {level: {Hunting: 23}, have: {Basic Snare: 30}}
+  - do: Hunting/BushlandRabbit
+    name: the last rabbits
+    for: 1h
+    until: {level: {Hunting: 23}}
+
+  - do: Hunting/ThornbackLizard
+    for: 1h
+    if_fails: pause
+    until: {have: {Thornback Lizard Spike: 25}}
+
+  # The axe, and the second cut.
+  - do: Woodcutting/WillowTree
+    name: willow for the axe
+    for: 10m
+    until: {have: {Willow Log: 25}}
+  - do: Smithing/ReinforcedWoodcuttersAxe
+    for: 5m
+    if_fails: pause
+    until: {have: {Reinforced Woodcutter's Axe: 1}}
+  - {run: equip, with: {item: Reinforced Woodcutter's Axe}, name: axe on the toolbelt}
+  - do: Woodcutting/FortressWall2
     for: 10m
     if_fails: pause
-    until: {quest: MQ5}
-  - {run: quest_do, with: {quest: MQ5}, name: q5 claim}
+    until: {quest: MQ6/2}
+  - {run: quest_do, with: {quest: MQ6}, name: q6 claim}
+  - {run: buy, with: {id: OakAxeHandle}, name: buy the oak axe handle, if_fails: skip}
 
-  # Until quest 6 is planned.
-  - do: Fishing/PierWalk
-    for: 4h
+  # Until quest 7 is planned: Woodcutting 39 and logs for Firemaking 30 and 39 are needed next.
+  - do: Woodcutting/WillowTree
+    for: 6h

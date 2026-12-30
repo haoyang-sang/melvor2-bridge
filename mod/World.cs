@@ -57,6 +57,10 @@ public sealed class World(Game game)
     public BankEntity Bank => Entity<BankEntity>();
     public CombatEntity Combat => Entity<CombatEntity>();
 
+    /// <summary>The best trap for this animal that is in the bank. The game lists them from basic to best.</summary>
+    static Item? TrapInBank(HuntingActionComponent hunting, ActiveHuntingAnimal animal) =>
+        animal.CompatibleTraps.LastOrDefault(t => hunting.Inventory.GetQuantity(t) > 0);
+
     /// <summary>The game can list an action that stopped itself while it was starting, so only one that runs counts.</summary>
     public ActionComponent? ActiveComponent => Game.ActionManager.ActiveActions.FirstOrDefault(a => a.IsStarted);
     public string? RunningName => ActiveComponent is { } a ? $"{a.Entity.DisplayName}: {a.CurrentDescription?.DisplayName}" : null;
@@ -127,10 +131,14 @@ public sealed class World(Game game)
                         hu.Action.SelectLocation(active.Location);
                         hu.Action.SelectAnimal(active);
                         // The game keeps its old choice when it refuses this one, and would then track that.
-                        if (ReferenceEquals(hu.Action.SelectedAnimal, active)) hu.Action.StartTracking();
+                        if (!ReferenceEquals(hu.Action.SelectedAnimal, active)) return;
+                        // No trap chosen yet, or none left of it: take the best kind in the bank, as the game's own swap does.
+                        if (!hu.Action.CanTrackAnimal(active) && TrapInBank(hu.Action, active) is { } trap) active.SelectTrap(trap);
+                        hu.Action.StartTracking();
                     })
                     {
-                        Lacks = () => hu.Action.CanTrackAnimal(active) ? null : active.SelectedTrap is { } trap ? $"{trap.DisplayName}" : "traps (none is chosen for it)",
+                        Lacks = () => hu.Action.CanTrackAnimal(active) || TrapInBank(hu.Action, active) != null ? null
+                            : active.CompatibleTraps.Count > 0 ? $"{(active.SelectedTrap ?? active.CompatibleTraps[0]).DisplayName}" : "a trap for it",
                         Details = new { trap = active.SelectedTrap?.Id, trapless = active.TraplessEnabled, canTrack = hu.Action.CanTrackAnimal(active) },
                     };
 
