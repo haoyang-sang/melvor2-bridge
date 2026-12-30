@@ -13,33 +13,13 @@ upkeep:
 steps:
   # Quest 5, Rocky Rumble: 1) make Sulfur Protection Gloves, hand in 25 Volatile Fire Runes, 2) beat 5 Grumpy Golems,
   # 3) hand in 10 Steel Rock Anchors, make 10 Canyon Supports. What is made only counts once its step has begun.
-  # (The quest is started, the copper armour is on, sardines are the food.)
+  # (The quest is started, the copper armour and the iron mallet are on, the 4 Magic Cowhides and 399 Cowhides are there.)
 
-  # Magic Cowhide: 4 needed, 1 in the bank, 1 in 41 cows drops one. The dagger trains Attack to 20 for the iron mallet:
-  # Strength (20) is far ahead of Ranged (11), so melee it is. The ordinary cowhides become the leather for Crafting 25.
-  - {run: equip, with: {item: Copper Dagger}, name: wear dagger}
-  - do: Combat/CorruptedFarmlands/MagicCow
-    name: cows with the dagger
-    for: 2h
-    until: {level: {Attack: 20}, have: {Magic Cowhide: 4}}
-  - do: Smithing/IronMallet
-    for: 1m
-    until: {have: {Iron Mallet: 1}}
-  - {run: equip, with: {item: Iron Mallet}, name: wear mallet, if_fails: skip}
-  - do: Combat/CorruptedFarmlands/MagicCow
-    name: cows until the hides are there
-    for: 5h
-    until: {have: {Magic Cowhide: 4}}
-
-  # 15 Hobgolbins open the Hobgolbin Camp. Each one drops a Big Bone; there were 58.
+  # 15 Hobgolbins open the Hobgolbin Camp. Each one drops a Big Bone; there were 80.
   - do: Combat/GolbinForest/Hobgolbin
+    name: 15 hobgolbins
     for: 20m
-    until: {have: {Big Bone: 73}}
-  - do: Cooking/Perch
-    for: 15m
-  - do: Cooking/Trout
-    for: 5m
-  - {run: select_food, with: {item: Perch, for: Combat}, name: eat perch}
+    until: {have: {Big Bone: 95}}
 
   # Hobforge Gloves: 1 in 53 of the camp's chests holds them. Up to 120 chests, opened 10 at a time (90% chance).
   - do: Combat/dungeon/HobgolbinCamp
