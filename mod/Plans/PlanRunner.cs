@@ -482,7 +482,7 @@ public sealed class PlanRunner
                 leftSeconds = current is DoStep d2 ? Math.Ceiling(Math.Max(0, d2.ForMs - _at.StepMs) / 1000) : (double?)null,
                 until = (current as DoStep)?.Until.Select(g => new
                 {
-                    goal = g.ToString(), now = game == null ? null : g.Kind == "level" ? game.Level(g.Subject) : game.Have(g.Subject), want = g.Amount,
+                    goal = g.ToString(), now = game == null ? null : g.Now(game), want = g.Amount,
                 }).ToList(),
             },
             ["steps"] = plan.Steps.Select((s, i) =>

@@ -37,7 +37,7 @@ steps:                          # 1 to 200 steps, followed from the top
 |---|---|
 | `do` | Action id, as `melvor2 actions` lists them (`--skill Woodcutting`, `--search oak`, `--includeLocked`). |
 | `for` | `45s`, `30m`, `2h`, `1h30m`, `2d 12h`. From 10 seconds to 7 days. A bare number is refused: write the unit. |
-| `until` | `level: {Skill: level}` and/or `have: {Item: quantity}`. `have` counts what is in the bank. Any one that is reached ends the step. |
+| `until` | `level: {Skill: level}`, `have: {Item: quantity}` and/or `quest: MQ2/3` (the third step of quest MQ2; `MQ2` alone is the whole quest). `have` counts what is in the bank. Any one that is reached ends the step. |
 | `name` | What the step is called in the status and the log. Left out, it is the action id (`Mining/Copper`, then `Mining/Copper#2` for a second one). |
 | `if_fails` | What to do when the step cannot start (locked, materials missing): `skip` (default) or `pause`. |
 
@@ -54,6 +54,8 @@ steps:                          # 1 to 200 steps, followed from the top
 | `loadout`, `spell` | `id` |
 | `prayer` | `id`, `enabled` (true or false) |
 | `farm_do` | `do` (harvest, water, compost, plant or buy), `plot` (an id or `all`), `recipe` for plant |
+| `quest_do` | `quest` (an id from `melvor2 quests`): starts it, hands in what its step wants from the bank, or claims its rewards |
+| `select_bait` | `item`: the fishing bait to use |
 
 `if_fails` for a `run` step is `pause` by default: a plan that could not sell or equip something stops and says so.
 Write `if_fails: skip` when the command is allowed to fail. `sell`, `bury`, `open` and `buy` cannot be undone, and a

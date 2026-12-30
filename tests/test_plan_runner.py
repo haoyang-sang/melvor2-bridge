@@ -252,6 +252,24 @@ class GoalTest(PlanCase):
         self.advance(2)
         self.assertEqual(self.calls(), ["start Woodcutting/Oak", "stop", "start Fishing/Shrimp"])
 
+    def test_a_step_ends_when_a_quest_step_is_done(self):
+        self.apply(plan({**self.WOOD, "until": {"quest": "MQ1/2"}}, SHRIMP))
+        self.advance(10)
+        self.assertEqual(self.calls(), ["start Woodcutting/Oak"])
+        self.call("fake", quests={"MQ1/2": True})
+        self.advance(2)
+        self.assertEqual(self.calls(), ["stop", "start Fishing/Shrimp"])
+
+    def test_the_log_and_status_name_the_quest_step(self):
+        status = self.apply(plan({**self.WOOD, "until": {"quest": "MQ1/2"}}, SHRIMP))
+        self.assertEqual([(g["goal"], g["now"], g["want"]) for g in status["step"]["until"]], [("quest MQ1/2 done", 0, 1)])
+
+    def test_a_quest_that_does_not_exist_is_a_problem(self):
+        self.assertIn("steps[0].until.quest", self.problems(plan({**self.WOOD, "until": {"quest": "MQ99"}})))
+
+    def test_a_quest_goal_must_be_text(self):
+        self.assertIn("steps[0].until.quest", self.problems(plan({**self.WOOD, "until": {"quest": 3}})))
+
     def test_one_short_of_a_goal_is_not_enough(self):
         self.apply(plan(self.WOOD, SHRIMP))
         self.call("fake", items={"Oak Logs": 49})

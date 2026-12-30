@@ -24,6 +24,8 @@ COMMANDS = {
     "shop": ("What the shop sells right now.", {}, {**SEARCH, **LOCKED}, False),
     "equipment": ("Worn items, loadouts, prayers and spells.", {}, {}, False),
     "farm": ("Farming plots and what can be planted.", {}, {}, False),
+    "quests": ("Quests in progress: what the current step wants handed in or done, and how far it is.", {},
+               {"quest": p(S, "One quest id, e.g. MQ2"), "all": p(B, "Also locked and finished quests")}, False),
     "events": ("The game's own event log, newest first.", {}, {"limit": p(I, "How many (default 20)")}, False),
     "start": ("Direct control: start an action now. Replaces the running one, and a running plan pauses. "
               "For anything that should run over time, put it in the plan file instead.",
@@ -47,6 +49,9 @@ COMMANDS = {
     "farm_do": ("Work on farm plots.",
                 {"do": p(S, "harvest, water, compost, plant or buy"), "plot": p(S, 'Plot id, or "all"')},
                 {"recipe": p(S, "For plant: recipe id from 'farm'")}, True),
+    "quest_do": ("Press what there is to press for a quest: start it, hand in what its step wants, claim its rewards.",
+                 {"quest": p(S, "Quest id from 'quests', e.g. MQ2")}, {}, True),
+    "select_bait": ("Choose the fishing bait to use.", {"item": p(S, "Item id or exact name")}, {}, True),
     "guard": ("Low-health guard for dangerous actions: eats, then stops the action. 0 turns it off. "
               "Resets when the game restarts.",
               {"minHpPercent": p(N, "Health percentage to keep, 0 to 95")},

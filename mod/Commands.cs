@@ -6,6 +6,7 @@ using GamesByMalcs.Melvor2.Components.ItemBurying;
 using GamesByMalcs.Melvor2.Core.InventoryWalletTransactions;
 using GamesByMalcs.Melvor2.Data.Items;
 using GamesByMalcs.Melvor2.Entities.Farming;
+using GamesByMalcs.Melvor2.Entities.Fishing;
 using GamesByMalcs.Melvor2.Entities.Shop;
 using MelvorBridge.Plans;
 using MelvorModLoader;
@@ -59,6 +60,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             "shop" => ShopList(w, a),
             "equipment" => EquipmentList(w),
             "farm" => FarmInfo(w),
+            "quests" => Quests.List(w, a.Text("quest"), a.Flag("all")),
             "events" => Events(w, a.Int("limit", 1) ?? 20),
             "start" => Start(w, a.Need("action")),
             "stop" => Stop(w),
@@ -74,6 +76,8 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             "prayer" => Prayer(w, a.Need("id"), a.Maybe("enabled")),
             "spell" => Spell(w, a.Need("id")),
             "farm_do" => FarmDo(w, a),
+            "quest_do" => Quests.Do(w, a.Need("quest")),
+            "select_bait" => SelectBait(w, a),
             "guard" => SetGuard(a),
             _ => throw NotFound($"Unknown command '{name}'"),
         };
@@ -279,6 +283,8 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
                 case "loadout": arg = "id"; Named(w.Combat.Loadouts.ActiveLoadouts.Values, x => x.Data.LocalId, a.Need("id"), "loadout"); break;
                 case "prayer": arg = "id"; Named(w.Combat.Prayer.ActivePrayers.Values, x => x.Data.LocalId, a.Need("id"), "prayer"); break;
                 case "spell": arg = "id"; Named(w.Combat.MagicSpells.ActiveSpells.Values, x => x.Data.LocalId, a.Need("id"), "spell"); break;
+                case "quest_do": arg = "quest"; Quests.Find(w, a.Need("quest")); break;
+                case "select_bait": arg = "item"; BaitItem(w, a); break;
                 case "farm_do":
                     var farm = w.Entity<FarmingEntity>().Passive;
                     arg = "do";
@@ -453,6 +459,18 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
         if (!s.IsAvailable) throw Refused("That spell is not available");
         w.Combat.MagicSpells.SelectSpell(s.Data);
         return new { spell = s.Data.LocalId };
+    }
+
+    static Item BaitItem(World w, Args a) => FindItem(w, a.Need("item")) is var item && w.Entity<FishingEntity>().BaitComponent.BaitItems.Contains(item)
+        ? item : throw Refused($"{item.DisplayName} is not fishing bait");
+
+    static object SelectBait(World w, Args a)
+    {
+        Item item = BaitItem(w, a);
+        if (w.Bank.Inventory.GetQuantity(item) < 1) throw Refused($"There is no {item.DisplayName} in the bank");
+        var bait = w.Entity<FishingEntity>().BaitComponent;
+        bait.SelectBait(item);
+        return bait.SelectedBait == item ? new { bait = item.Id, have = w.Bank.Inventory.GetQuantity(item) } : throw Refused("The game did not take the bait");
     }
 
     static object FarmInfo(World w)

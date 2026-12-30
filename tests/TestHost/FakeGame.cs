@@ -19,6 +19,7 @@ sealed class FakeGame : IPlanGame
     readonly Dictionary<string, int> _levels = new(StringComparer.OrdinalIgnoreCase) { ["Woodcutting"] = 10, ["Fishing"] = 5, ["Mining"] = 1, ["Cooking"] = 1 };
     readonly Dictionary<string, int> _caps = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, long> _items = new(StringComparer.OrdinalIgnoreCase) { ["Oak Logs"] = 0, ["Raw Shrimp"] = 0, ["Shrimp"] = 0, ["Copper Ore"] = 0 };
+    readonly Dictionary<string, bool> _quests = new() { ["MQ1"] = false, ["MQ1/1"] = false, ["MQ1/2"] = false };
     readonly Dictionary<string, string> _failRun = new();
     readonly List<string> _calls = [];
     string? _running, _safetyStop, _broken, _lost, _held;
@@ -66,6 +67,7 @@ sealed class FakeGame : IPlanGame
                 case "levels": foreach (var x in f.Value.EnumerateObject()) _levels[x.Name] = x.Value.GetInt32(); break;
                 case "caps": foreach (var x in f.Value.EnumerateObject()) _caps[x.Name] = x.Value.GetInt32(); break;
                 case "items": foreach (var x in f.Value.EnumerateObject()) _items[x.Name] = x.Value.GetInt64(); break;
+                case "quests": foreach (var x in f.Value.EnumerateObject()) _quests[x.Name] = x.Value.GetBoolean(); break;
                 case "failRun":   // command: why it fails, or "" for a command that works again
                     foreach (var x in f.Value.EnumerateObject())
                         if (x.Value.GetString() is { Length: > 0 } why) _failRun[x.Name] = why;
@@ -139,6 +141,7 @@ sealed class FakeGame : IPlanGame
 
     public int? Level(string skill) => _levels.TryGetValue(skill, out int level) ? level : null;
     public int? LevelCap(string skill) => _levels.ContainsKey(skill) ? _caps.GetValueOrDefault(skill, 99) : null;
+    public bool? QuestDone(string quest) => _quests.TryGetValue(quest, out bool done) ? done : null;
     public long? Have(string item) => _items.TryGetValue(item, out long n) ? n : null;
 
     public Problem? CheckCommand(string command, JsonElement args) =>

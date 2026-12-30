@@ -1,0 +1,114 @@
+character: Insubordinate
+goal: Act 1 first (quests 1 to 3, then levels for quest 4), then Firemaking 15, food and fishing
+safety:
+  min_health: 50
+steps:
+  # Quest 1, Pointy Preparation: 24 arrows given, 3 targets shot. Claim it.
+  - run: quest_do
+    with: {quest: MQ1}
+    name: q1 claim
+
+  # Quest 2, Fishin' for Trouble: 3 Copper Swords, 15 Raw Sardine caught, 5 Golbin Ambushers.
+  - do: Smithing/CopperBar
+    name: q2 bars
+    for: 5m
+    until: {have: {Copper Bar: 4, Copper Sword: 3}}
+  - do: Smithing/CopperSword
+    name: q2 swords
+    for: 5m
+    until: {have: {Copper Sword: 3}}
+  - run: quest_do
+    with: {quest: MQ2}
+    name: q2 start and give swords
+  - do: Fishing/CalmShallows
+    name: q2 sardines
+    for: 30m
+    until: {quest: MQ2/2}
+  - do: Combat/GolbinForest/GolbinAmbusher
+    name: q2 ambushers
+    for: 20m
+    until: {quest: MQ2/3}
+  - run: quest_do
+    with: {quest: MQ2}
+    name: q2 claim
+
+  # Quest 3, Boarish Bonfire: clear debris, give 50 Mackerel Bait, catch 15 Raw Trout, beat the Enraged Boar.
+  - run: quest_do
+    with: {quest: MQ3}
+    name: q3 start
+  - do: Woodcutting/WoodDebris        # one cut gives 10 Oak Logs
+    name: q3 wood debris
+    for: 5m
+    until: {have: {Oak Log: 10}}
+  - do: Mining/StoneDebris
+    name: q3 stone debris
+    for: 10m
+    until: {quest: MQ3/1}
+  # Cooking the bait needs Cooking 27 (now 21, over an hour away). Bait Boxes from Dock Waters are quicker:
+  # 3 boxes per find, about 1 box in 3 holds 75 to 150 Mackerel Bait.
+  - {do: Fishing/DockWaters, name: q3 boxes 1, for: 30m, until: {have: {Bait Box: 3, Mackerel Bait: 50}}}
+  - {run: open, with: {item: Bait Box, quantity: all}, name: q3 open 1, if_fails: skip}
+  - {do: Fishing/DockWaters, name: q3 boxes 2, for: 30m, until: {have: {Bait Box: 3, Mackerel Bait: 50}}}
+  - {run: open, with: {item: Bait Box, quantity: all}, name: q3 open 2, if_fails: skip}
+  - {do: Fishing/DockWaters, name: q3 boxes 3, for: 30m, until: {have: {Bait Box: 3, Mackerel Bait: 50}}}
+  - {run: open, with: {item: Bait Box, quantity: all}, name: q3 open 3, if_fails: skip}
+  - {do: Fishing/DockWaters, name: q3 boxes 4, for: 30m, until: {have: {Bait Box: 3, Mackerel Bait: 50}}}
+  - {run: open, with: {item: Bait Box, quantity: all}, name: q3 open 4, if_fails: skip}
+  - run: quest_do                     # pauses here if there is still no bait
+    with: {quest: MQ3}
+    name: q3 give bait
+  - do: Fishing/PebbleBank
+    name: q3 trout
+    for: 1h
+    until: {quest: MQ3/2}
+  - do: Combat/QuestBoarishBonfire/EnragedBoar
+    name: q3 boar
+    for: 20m
+    until: {quest: MQ3/3}
+  - run: quest_do
+    with: {quest: MQ3}
+    name: q3 claim
+
+  # Quest 4, Misty Reconnaissance, needs Smithing 25 (steel), Crafting 12 and 6 Wool.
+  # Stone Platebody: about 8.5 Smithing XP per second from stone in the bank, copper about 3.
+  - do: Smithing/StonePlatebody
+    for: 20m
+    until: {level: {Smithing: 25}}
+  - do: Smithing/CopperBar
+    name: smithing copper bars
+    for: 20m
+    until: {level: {Smithing: 25}}
+  - do: Smithing/Copper2HSword
+    for: 20m
+    until: {level: {Smithing: 25}}
+  - do: Crafting/LeatherCowl          # one to wear: the head slot is empty
+    for: 1m
+    until: {have: {Leather Cowl: 1}}
+  - {run: equip, with: {item: Leather Cowl}, if_fails: skip}
+  - do: Crafting/LeatherChaps
+    for: 10m
+    until: {level: {Crafting: 12}}
+  - do: Mining/IronOre
+    for: 1h
+    until: {have: {Iron Ore: 60}}
+
+  # The tasks from before.
+  - do: Firemaking/NormalLog
+    for: 30m
+    until: {level: {Firemaking: 10}}
+  - do: Woodcutting/OakTree
+    for: 20m
+    until: {have: {Oak Log: 84}}
+  - do: Firemaking/OakLog
+    for: 30m
+    until: {level: {Firemaking: 15}}
+  - do: Firemaking/NormalLog
+    name: top up Firemaking
+    for: 30m
+    until: {level: {Firemaking: 15}}
+  - do: Cooking/Sardine
+    for: 1h
+    until: {have: {Sardine: 400}}
+  - {run: select_bait, with: {item: Basic Bait}, if_fails: skip}
+  - do: Fishing/PierWalk
+    for: 2h

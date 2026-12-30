@@ -43,6 +43,8 @@ public interface IPlanGame
     int? LevelCap(string skill);
     /// <summary>How many are in the bank. Null when no single item has that name.</summary>
     long? Have(string item);
+    /// <summary>Whether a quest ("MQ2"), or one of its steps ("MQ2/3"), is done. Null when there is no such quest or step.</summary>
+    bool? QuestDone(string quest);
 
     /// <summary>What is wrong with a one-off command, found without running it, or null. Place: the argument.</summary>
     Problem? CheckCommand(string command, JsonElement args);

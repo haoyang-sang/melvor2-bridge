@@ -123,6 +123,8 @@ public sealed class PlanGame : IPlanGame, IDisposable
         return found == null ? null : _bank.Inventory.GetQuantity(found);
     }
 
+    public bool? QuestDone(string quest) => Quests.Done(_w, quest);
+
     public Problem? CheckCommand(string command, JsonElement args) =>
         Commands.Check(_w, command, args) is { } wrong ? new Problem(wrong.Arg, wrong.Text.TrimEnd('.') + ".") : null;
 

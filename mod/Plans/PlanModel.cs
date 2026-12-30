@@ -7,10 +7,18 @@ namespace MelvorBridge.Plans;
 /// <summary>Something wrong with a plan, and where: "steps[2].for".</summary>
 public sealed record Problem(string Place, string Text);
 
-/// <summary>Kind is "level" (Subject: a skill) or "have" (Subject: an item in the bank).</summary>
+/// <summary>Kind is "level" (Subject: a skill), "have" (Subject: an item in the bank) or "quest" (Subject: a quest, or "MQ2/3" for its third step).</summary>
 public sealed record Goal(string Kind, string Subject, long Amount)
 {
-    public override string ToString() => Kind == "level" ? $"{Subject} level {Amount}" : $"{Amount} {Subject}";
+    public override string ToString() => Kind switch { "level" => $"{Subject} level {Amount}", "quest" => $"quest {Subject} done", _ => $"{Amount} {Subject}" };
+
+    /// <summary>How far it is, to compare with Amount. Null when the game knows no such skill, item or quest.</summary>
+    public long? Now(IPlanGame game) => Kind switch
+    {
+        "level" => game.Level(Subject),
+        "quest" => game.QuestDone(Subject) is { } done ? done ? 1 : 0 : null,
+        _ => game.Have(Subject),
+    };
 }
 
 /// <summary>Number: the step's position in the file, from 1.</summary>
@@ -50,6 +58,8 @@ public static partial class PlanParser
         ["prayer"] = [("id", Arg.Text, true), ("enabled", Arg.Flag, true)],
         ["spell"] = [("id", Arg.Text, true)],
         ["farm_do"] = [("do", Arg.Text, true), ("plot", Arg.Text, true), ("recipe", Arg.Text, false)],
+        ["quest_do"] = [("quest", Arg.Text, true)],
+        ["select_bait"] = [("item", Arg.Text, true)],
     };
 
     static readonly string[] s_top = ["character", "goal", "repeat", "safety", "steps"];
@@ -215,13 +225,18 @@ public static partial class PlanParser
 
     static void ParseGoals(JsonElement until, string at, List<Goal> goals, List<Problem> problems)
     {
-        if (until.ValueKind != JsonValueKind.Object) problems.Add(new(at, "Must be a mapping with 'level' and/or 'have'."));
+        if (until.ValueKind != JsonValueKind.Object) problems.Add(new(at, "Must be a mapping with 'level', 'have' and/or 'quest'."));
         else if (!until.EnumerateObject().Any()) problems.Add(new(at, "Needs at least one goal. Leave 'until' out to run for the whole time."));
         else
             foreach (var kind in until.EnumerateObject())
             {
                 string here = $"{at}.{kind.Name}";
-                if (kind.Name is not ("level" or "have")) problems.Add(new(here, "Unknown goal. Known: level (a skill level) and have (items in the bank)."));
+                if (kind.Name == "quest")
+                {
+                    if (kind.Value.ValueKind == JsonValueKind.String && kind.Value.GetString()!.Trim() is { Length: > 0 } quest) goals.Add(new("quest", quest, 1));
+                    else problems.Add(new(here, "Must be a quest id, or a quest id and a step, like MQ2/3. 'melvor2 quests' lists them."));
+                }
+                else if (kind.Name is not ("level" or "have")) problems.Add(new(here, "Unknown goal. Known: level (a skill level), have (items in the bank) and quest (a quest or quest step)."));
                 else if (kind.Value.ValueKind != JsonValueKind.Object || !kind.Value.EnumerateObject().Any())
                     problems.Add(new(here, kind.Name == "level" ? "Must map a skill to a level, like {Woodcutting: 30}." : "Must map an item to a quantity, like {Oak Logs: 500}."));
                 else
@@ -296,9 +311,14 @@ public static class PlanCheck
             }
             foreach (Goal goal in doing.Until)
             {
-                string here = $"{at}.until.{goal.Kind}.{goal.Subject}";
-                long? now = goal.Kind == "level" ? game.Level(goal.Subject) : game.Have(goal.Subject);
-                if (now == null) problems.Add(new(here, goal.Kind == "level" ? $"There is no skill '{goal.Subject}'." : $"No single item is called '{goal.Subject}'."));
+                string here = goal.Kind == "quest" ? $"{at}.until.quest" : $"{at}.until.{goal.Kind}.{goal.Subject}";
+                long? now = goal.Now(game);
+                if (now == null) problems.Add(new(here, goal.Kind switch
+                {
+                    "level" => $"There is no skill '{goal.Subject}'.",
+                    "quest" => $"There is no quest or quest step '{goal.Subject}'. 'melvor2 quests' lists them.",
+                    _ => $"No single item is called '{goal.Subject}'.",
+                }));
                 else if (goal.Kind == "level" && game.LevelCap(goal.Subject) is { } cap && goal.Amount > cap) problems.Add(new(here, $"{goal.Subject} only goes up to level {cap}."));
                 else if (now >= goal.Amount) warnings.Add((step.Number, $"{goal} is reached already, so this step would end at once."));
             }
@@ -310,7 +330,7 @@ public static class PlanCheck
 
     /// <summary>The first goal of a step that is reached, or null.</summary>
     public static Goal? Reached(DoStep step, IPlanGame game) =>
-        step.Until.FirstOrDefault(g => (g.Kind == "level" ? game.Level(g.Subject) : game.Have(g.Subject)) >= g.Amount);
+        step.Until.FirstOrDefault(g => g.Now(game) >= g.Amount);
 }
 
 public static class PlanText

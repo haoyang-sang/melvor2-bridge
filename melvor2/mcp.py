@@ -32,6 +32,7 @@ steps:
     until:                     # optional, any one ends the step
       level: {Woodcutting: 30}
       have: {Oak Logs: 2000}
+      quest: MQ2/3             # or a quest step, see quests
   - run: sell                  # a one-off command
     with: {item: Oak Logs, quantity: all}
 
