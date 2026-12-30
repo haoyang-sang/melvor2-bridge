@@ -7,104 +7,15 @@ upkeep:
     # Best Farming XP per hour first. Strawberry (level 21) is also what quest 7 needs for its cakes.
     plant: {Allotments: [Strawberry, Lettuce, Onion, Potato]}
   ranch:
-    # Wool for rope: 24 for quest 5. The pen on Land1 has room for 2.
+    # Wool for rope and wizard clothes. The pen on Land1 has room for 2.
     animals: {Sheep: 2}
     keep_gold: 1000
 steps:
   # Quest 5, Rocky Rumble: 1) make Sulfur Protection Gloves, hand in 25 Volatile Fire Runes, 2) beat 5 Grumpy Golems,
   # 3) hand in 10 Steel Rock Anchors, make 10 Canyon Supports. What is made only counts once its step has begun.
-  # (The quest is started, the copper armour and the iron mallet are on, the 4 Magic Cowhides and 399 Cowhides are there.)
-
-  # 15 Hobgolbins open the Hobgolbin Camp. Each one drops a Big Bone; there were 80.
-  - do: Combat/GolbinForest/Hobgolbin
-    name: 15 hobgolbins
-    for: 20m
-    until: {have: {Big Bone: 95}}
-
-  # Hobforge Gloves: 1 in 53 of the camp's chests holds them. Up to 120 chests, opened 10 at a time (90% chance).
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 1
-    for: 1h
-    if_fails: pause
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 1, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 2
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 2, if_fails: skip}
-  - {run: equip, with: {item: Hobgolbin Chief Cape}, name: wear cape 2, if_fails: skip}
-  - {run: select_food, with: {item: Sardine, for: Combat}, name: sardines again, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 3
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 3, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 4
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 4, if_fails: skip}
-  - {run: select_food, with: {item: Trout, for: Combat}, name: trout for the camp, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 5
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 5, if_fails: skip}
-  - {run: equip, with: {item: Hobgolbin Chief Cape}, name: wear cape 5, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 6
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 6, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 7
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 7, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 8
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 8, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 9
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 9, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 10
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 10, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 11
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 11, if_fails: skip}
-  - do: Combat/dungeon/HobgolbinCamp
-    name: camp 12
-    for: 1h
-    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
-  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 12, if_fails: skip}
+  # (Done: the quest is started, the sulfur gloves are made and on the Mining toolbelt, Crafting 18.)
 
   # Crafting 25, with the leather from the cows.
-  - do: Crafting/Leather
-    for: 1h
-  - do: Crafting/LeatherBody
-    for: 10m
-    until: {level: {Crafting: 15}}
-  - do: Crafting/HardLeatherVambraces
-    for: 30m
-    until: {level: {Crafting: 17}}
-  - do: Crafting/HardLeatherCowl
-    for: 30m
-    until: {level: {Crafting: 18}}
-  - do: Crafting/SulfurProtectionGloves
-    for: 1m
-    if_fails: pause
-    until: {have: {Sulfur Protection Gloves: 1}}
-  - {run: equip, with: {item: Sulfur Protection Gloves}, name: gloves on the toolbelt}
   - do: Crafting/Topaz
     for: 5m
   - do: Crafting/SilverTopazAmulet
@@ -126,6 +37,13 @@ steps:
   - {run: sell, with: {item: Hard Leather Shield, quantity: all}, name: sell shields, if_fails: skip}
   - {run: sell, with: {item: Hard Leather Chaps, quantity: all}, name: sell hard chaps, if_fails: skip}
   - {run: sell, with: {item: Hard Leather Body, quantity: all}, name: sell hard bodies, if_fails: skip}
+
+  # Rope: 50 for the supports, 14 in the bank. Golbin Ambushers drop 3 to 5 at a time, about 1 in 3 kills on average.
+  # The sheep would need about 7 hours for the same.
+  - {run: select_food, with: {item: Sardine, for: Combat}, name: sardines for the ambushers}
+  - do: Combat/GolbinForest/GolbinAmbusher
+    for: 2h
+    until: {have: {Rope: 50}}
 
   # Runecrafting 20: Water, then Earth Runes (3 XP per essence), and Earth Wands from the orbs in the bank (27 XP each).
   - do: Mining/RuneEssence
@@ -178,7 +96,7 @@ steps:
     until: {quest: MQ5/2}
   - {run: select_food, with: {item: Sardine, for: Combat}, name: back to sardines, if_fails: skip}
 
-  # Anchors: 100 Steel Bars and 200 Coal. Supports: 50 Rope (24 Wool on top of the 14 there are), 100 Willow Logs, 100 Steel Bars.
+  # Anchors: 100 Steel Bars and 200 Coal. Supports: 50 Rope, 100 Willow Logs, 100 Steel Bars.
   - do: Smithing/SteelRockAnchor
     for: 10m
     if_fails: pause
@@ -188,7 +106,7 @@ steps:
     for: 1h
     until: {have: {Willow Log: 100}}
   - do: Fishing/PierWalk
-    name: fish until the wool is there
+    name: fish until the rope or wool is there
     for: 4h
     until: {have: {Wool: 24, Rope: 50}}
   - do: Crafting/Rope
