@@ -39,7 +39,7 @@ COMMANDS = {
     "open": ("Open containers such as nests.", {**ITEM, "quantity": QUANTITY}, {}, True),
     "buy": ("Buy from the shop. Use dryRun to see the cost first.", {"id": p(S, "Id from 'shop'")},
             {"quantity": p(I, "How many (default 1)"), "dryRun": p(B, "Only show the cost")}, True),
-    "equip": ("Wear an item from the bank.", ITEM,
+    "equip": ("Wear an item from the bank, or put a tool (gloves, an axe) on the toolbelt of its skill.", ITEM,
               {"slot": p(S, "Slot id from 'equipment'"), "quantity": p(I, "For ammo (default: all)")}, True),
     "unequip": ("Take off what is in a slot.", {"slot": p(S, "Slot id from 'equipment'")}, {}, True),
     "loadout": ("Switch loadout.", {"id": p(S, "Loadout id")}, {}, True),

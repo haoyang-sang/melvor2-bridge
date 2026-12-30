@@ -52,7 +52,7 @@ steps:                          # 1 to 200 steps, followed from the top
 | `eat` | nothing |
 | `sell`, `bury`, `open` | `item`, `quantity` (a number or `all`) |
 | `buy` | `id` (from `melvor2 shop`), optional `quantity` |
-| `equip` | `item`, optional `slot`, optional `quantity` |
+| `equip` | `item`, optional `slot`, optional `quantity`. Tools (gloves, axes) go on the toolbelt of their skill |
 | `unequip` | `slot` |
 | `loadout`, `spell` | `id` |
 | `prayer` | `id`, `enabled` (true or false) |

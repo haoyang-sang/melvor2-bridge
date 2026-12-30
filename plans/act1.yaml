@@ -1,5 +1,5 @@
 character: Insubordinate
-goal: Act 1, quest 4 (quests 1 to 3 are claimed), with Firemaking 15 while the sheep grow the wool
+goal: Act 1, quest 5 (quests 1 to 4 are claimed), Rocky Rumble
 safety:
   min_health: 50
 upkeep:
@@ -7,96 +7,219 @@ upkeep:
     # Best Farming XP per hour first. Strawberry (level 21) is also what quest 7 needs for its cakes.
     plant: {Allotments: [Strawberry, Lettuce, Onion, Potato]}
   ranch:
-    # Wool for quest 4 (6) and rope for quest 5 (about 34). The pen on Land1 has room for 2.
+    # Wool for rope: 24 for quest 5. The pen on Land1 has room for 2.
     animals: {Sheep: 2}
     keep_gold: 1000
 steps:
-  # Quest 4, Misty Reconnaissance: make 6 Climbing Hooks and 3 each of Climbing Gloves, Boots, Rope and Harness.
-  # They only count when made after the quest is started. In all: 42 Iron Bar, 6 Steel Bar, 51 Leather, 6 Wool,
-  # 15 Flax, 6 Rope. Leather, Flax and Rope are in the bank.
+  # Quest 5, Rocky Rumble: 1) make Sulfur Protection Gloves, hand in 25 Volatile Fire Runes, 2) beat 5 Grumpy Golems,
+  # 3) hand in 10 Steel Rock Anchors, make 10 Canyon Supports. What is made only counts once its step has begun.
+  # (The quest is started, the copper armour is on, sardines are the food.)
 
-  # Smithing 25 for the steel. Stone Platebody gives the most XP per second, and the stone is there.
-  - do: Smithing/StonePlatebody
-    for: 20m
-    until: {level: {Smithing: 25}}
-  - {run: sell, with: {item: Stone Platebody, quantity: all}, name: sell platebodies, if_fails: skip}
-  - {run: quest_do, with: {quest: MQ4}, name: q4 start}
-  - do: Smithing/Copper2HSword       # uses up the 167 Copper Bars
-    for: 10m
-    until: {level: {Smithing: 25}}
-  - {run: sell, with: {item: Copper 2H Sword, quantity: all}, name: sell swords, if_fails: skip}
-
-  # Crafting 12, making something to wear for the empty head and body slots on the way.
-  - do: Crafting/LeatherCowl
+  # Magic Cowhide: 4 needed, 1 in the bank, 1 in 41 cows drops one. The dagger trains Attack to 20 for the iron mallet:
+  # Strength (20) is far ahead of Ranged (11), so melee it is. The ordinary cowhides become the leather for Crafting 25.
+  - {run: equip, with: {item: Copper Dagger}, name: wear dagger}
+  - do: Combat/CorruptedFarmlands/MagicCow
+    name: cows with the dagger
+    for: 2h
+    until: {level: {Attack: 20}, have: {Magic Cowhide: 4}}
+  - do: Smithing/IronMallet
     for: 1m
-    until: {have: {Leather Cowl: 1}}
-  - {run: equip, with: {item: Leather Cowl}, name: wear cowl, if_fails: skip}
-  - do: Crafting/LeatherChaps
-    for: 10m
-    until: {level: {Crafting: 11}}
+    until: {have: {Iron Mallet: 1}}
+  - {run: equip, with: {item: Iron Mallet}, name: wear mallet, if_fails: skip}
+  - do: Combat/CorruptedFarmlands/MagicCow
+    name: cows until the hides are there
+    for: 5h
+    until: {have: {Magic Cowhide: 4}}
+
+  # 15 Hobgolbins open the Hobgolbin Camp. Each one drops a Big Bone; there were 58.
+  - do: Combat/GolbinForest/Hobgolbin
+    for: 20m
+    until: {have: {Big Bone: 73}}
+  - do: Cooking/Perch
+    for: 15m
+  - do: Cooking/Trout
+    for: 5m
+  - {run: select_food, with: {item: Perch, for: Combat}, name: eat perch}
+
+  # Hobforge Gloves: 1 in 53 of the camp's chests holds them. Up to 120 chests, opened 10 at a time (90% chance).
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 1
+    for: 1h
+    if_fails: pause
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 1, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 2
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 2, if_fails: skip}
+  - {run: equip, with: {item: Hobgolbin Chief Cape}, name: wear cape 2, if_fails: skip}
+  - {run: select_food, with: {item: Sardine, for: Combat}, name: sardines again, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 3
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 3, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 4
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 4, if_fails: skip}
+  - {run: select_food, with: {item: Trout, for: Combat}, name: trout for the camp, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 5
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 5, if_fails: skip}
+  - {run: equip, with: {item: Hobgolbin Chief Cape}, name: wear cape 5, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 6
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 6, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 7
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 7, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 8
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 8, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 9
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 9, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 10
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 10, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 11
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 11, if_fails: skip}
+  - do: Combat/dungeon/HobgolbinCamp
+    name: camp 12
+    for: 1h
+    until: {have: {Hobgolbin Chest: 10, Hobforge Gloves: 1}}
+  - {run: open, with: {item: Hobgolbin Chest, quantity: all}, name: open 12, if_fails: skip}
+
+  # Crafting 25, with the leather from the cows.
+  - do: Crafting/Leather
+    for: 1h
   - do: Crafting/LeatherBody
     for: 10m
-    until: {level: {Crafting: 12}}
-  - {run: equip, with: {item: Leather Body}, name: wear body, if_fails: skip}
-  - {run: sell, with: {item: Leather Chaps, quantity: all}, name: sell chaps, if_fails: skip}
-  - {run: sell, with: {item: Leather Body, quantity: all}, name: sell bodies, if_fails: skip}
-
-  # Iron: 42 bars, and 6 ore for the steel.
-  - do: Mining/IronOre
-    for: 1h
-    until: {have: {Iron Ore: 48}}
-  - do: Smithing/IronBar
+    until: {level: {Crafting: 15}}
+  - do: Crafting/HardLeatherVambraces
+    for: 30m
+    until: {level: {Crafting: 17}}
+  - do: Crafting/HardLeatherCowl
+    for: 30m
+    until: {level: {Crafting: 18}}
+  - do: Crafting/SulfurProtectionGloves
+    for: 1m
+    if_fails: pause
+    until: {have: {Sulfur Protection Gloves: 1}}
+  - {run: equip, with: {item: Sulfur Protection Gloves}, name: gloves on the toolbelt}
+  - do: Crafting/Topaz
+    for: 5m
+  - do: Crafting/SilverTopazAmulet
     for: 10m
-    until: {have: {Iron Bar: 42}}
-  - do: Smithing/ClimbingHook
-    for: 5m
-    until: {have: {Climbing Hook: 6}}
-  # The rest of the way to Smithing 25. Silver Bars: 5 XP each, 6005 ore in the bank, and quest 6 wants 10 of them.
-  - do: Smithing/SilverBar
+    until: {level: {Crafting: 20}}
+  - do: Crafting/HardLeatherShield
     for: 30m
-    until: {level: {Smithing: 25}}
-  - do: Smithing/SteelBar
-    for: 5m
-    until: {have: {Steel Bar: 6}}
-  - do: Crafting/ClimbingGloves
-    for: 5m
-    until: {have: {Climbing Gloves: 3}}
-  - do: Crafting/ClimbingBoots
-    for: 5m
-    until: {have: {Climbing Boots: 3}}
-  - do: Crafting/ClimbingHarness
-    for: 5m
-    until: {have: {Climbing Harness: 3}}
-
-  # Firemaking 15, while the wool comes in (quests 7 and 8 need Firemaking 30 and 39 anyway).
-  - do: Firemaking/NormalLog
-    for: 30m
-    until: {level: {Firemaking: 10}}
-  - do: Woodcutting/OakTree
-    for: 20m
-    until: {have: {Oak Log: 84}}
-  - do: Firemaking/OakLog
-    for: 30m
-    until: {level: {Firemaking: 15}}
-  - do: Firemaking/NormalLog
-    name: top up Firemaking
-    for: 30m
-    until: {level: {Firemaking: 15}}
-
-  # Whatever wool is still missing: cook the sardines, then fish, until it is there.
-  - do: Cooking/Sardine
+    until: {level: {Crafting: 20}}
+  - do: Crafting/HardLeatherChaps
     for: 1h
-    until: {have: {Wool: 6}}
-  - {run: select_bait, with: {item: Basic Bait}, if_fails: skip}
+    until: {level: {Crafting: 22}}
+  - do: Crafting/HardLeatherBody
+    for: 1h
+    until: {level: {Crafting: 25}}
+  - {run: sell, with: {item: Leather Body, quantity: all}, name: sell leather bodies, if_fails: skip}
+  - {run: sell, with: {item: Hard Leather Vambraces, quantity: all}, name: sell vambraces, if_fails: skip}
+  - {run: sell, with: {item: Hard Leather Cowl, quantity: all}, name: sell cowls, if_fails: skip}
+  - {run: sell, with: {item: Silver Topaz Amulet, quantity: 13}, name: sell amulets, if_fails: skip}
+  - {run: sell, with: {item: Hard Leather Shield, quantity: all}, name: sell shields, if_fails: skip}
+  - {run: sell, with: {item: Hard Leather Chaps, quantity: all}, name: sell hard chaps, if_fails: skip}
+  - {run: sell, with: {item: Hard Leather Body, quantity: all}, name: sell hard bodies, if_fails: skip}
+
+  # Runecrafting 20: Water, then Earth Runes (3 XP per essence), and Earth Wands from the orbs in the bank (27 XP each).
+  - do: Mining/RuneEssence
+    for: 3h
+    until: {have: {Rune Essence: 1300}}
+  - do: Runecrafting/WaterRune
+    for: 1h
+    until: {level: {Runecrafting: 10}}
+  - do: Runecrafting/EarthRune
+    name: runes for the wands
+    for: 30m
+    until: {have: {Earth Rune: 150}}
+  - do: Runecrafting/EarthWand
+    for: 10m
+  - do: Runecrafting/EarthRune
+    name: runes to level 20
+    for: 2h
+    until: {level: {Runecrafting: 20}}
+  - do: Mining/RuneEssence
+    name: essence for what is missing
+    for: 1h
+    until: {level: {Runecrafting: 20}, have: {Rune Essence: 200}}
+  - do: Runecrafting/EarthRune
+    name: last runes to level 20
+    for: 30m
+    until: {level: {Runecrafting: 20}}
+  - {run: sell, with: {item: Earth Wand, quantity: all}, name: sell wands, if_fails: skip}
+  - do: Mining/RuneEssence
+    name: essence for the fire runes
+    for: 10m
+    until: {have: {Rune Essence: 25, Fire Rune: 25}}
+  - do: Runecrafting/FireRune
+    for: 5m
+    until: {have: {Fire Rune: 25}}
+  - do: Mining/Sulfur
+    for: 4h
+    if_fails: pause
+    until: {have: {Sulfur: 125}}
+  - do: Runecrafting/VolatileFireRune
+    for: 10m
+    if_fails: pause
+    until: {have: {Volatile Fire Rune: 25}}
+  - {run: quest_do, with: {quest: MQ5}, name: q5 give the runes}
+
+  # Grumpy Golems (level 25) are weak to the mallet. Trout heals 152.
+  - {run: select_food, with: {item: Trout, for: Combat}, name: eat trout}
+  - do: Combat/QuestRockyRumble/GrumpyGolem
+    for: 1h
+    if_fails: pause
+    until: {quest: MQ5/2}
+  - {run: select_food, with: {item: Sardine, for: Combat}, name: back to sardines, if_fails: skip}
+
+  # Anchors: 100 Steel Bars and 200 Coal. Supports: 50 Rope (24 Wool on top of the 14 there are), 100 Willow Logs, 100 Steel Bars.
+  - do: Smithing/SteelRockAnchor
+    for: 10m
+    if_fails: pause
+    until: {have: {Steel Rock Anchor: 10}}
+  - {run: quest_do, with: {quest: MQ5}, name: q5 give the anchors}
+  - do: Woodcutting/WillowTree
+    for: 1h
+    until: {have: {Willow Log: 100}}
   - do: Fishing/PierWalk
     name: fish until the wool is there
     for: 4h
-    until: {have: {Wool: 6}}
-  - do: Crafting/ClimbingRope
+    until: {have: {Wool: 24, Rope: 50}}
+  - do: Crafting/Rope
     for: 5m
-    until: {have: {Climbing Rope: 3}}
-  - {run: quest_do, with: {quest: MQ4}, name: q4 give and claim}
+    until: {have: {Rope: 50}}
+  - do: Crafting/CanyonSupport
+    for: 10m
+    if_fails: pause
+    until: {quest: MQ5}
+  - {run: quest_do, with: {quest: MQ5}, name: q5 claim}
 
-  # Until quest 5 is planned.
+  # Until quest 6 is planned.
   - do: Fishing/PierWalk
-    for: 2h
+    for: 4h

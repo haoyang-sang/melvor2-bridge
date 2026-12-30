@@ -3,6 +3,8 @@ using GamesByMalcs.Melvor2;
 using GamesByMalcs.Melvor2.Components.CombatFood;
 using GamesByMalcs.Melvor2.Components.Equipment;
 using GamesByMalcs.Melvor2.Components.ItemBurying;
+using GamesByMalcs.Melvor2.Components.Toolbelt;
+using GamesByMalcs.Melvor2.Components.ToolbeltEquipping;
 using GamesByMalcs.Melvor2.Core.InventoryWalletTransactions;
 using GamesByMalcs.Melvor2.Data.Items;
 using GamesByMalcs.Melvor2.Entities.Farming;
@@ -243,6 +245,32 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
         return item.Capabilities.TryGet<EquipmentCapability>(out var kind) ? (item, kind) : throw Refused($"{item.DisplayName} is not equipment");
     }
 
+    /// <summary>Gloves, axes and the like go on the toolbelt of a skill. Null for anything else, so for what is worn too.</summary>
+    static (Item Item, ToolbeltCapability Kind, IToolbeltEntity Skill, List<IActiveToolbeltSlot> Slots)? Tool(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item"));
+        if (item.Capabilities.TryGet<EquipmentCapability>(out _) || !item.Capabilities.TryGet<ToolbeltCapability>(out var kind)) return null;
+        foreach (var skill in w.Game.Entities.GetAllObjects().OfType<IToolbeltEntity>())
+            if (skill.Toolbelt.GetAvailableSlotsForItem(item) is { Count: > 0 } slots) return (item, kind, skill, slots);
+        throw Refused($"No skill has a toolbelt slot for {item.DisplayName}");
+    }
+
+    static IActiveToolbeltSlot ToolSlot(List<IActiveToolbeltSlot> slots, string? name) => name != null
+        ? Named(slots, s => s.Slot.LocalId, name, "slot")
+        : slots.FirstOrDefault(s => s.Equipped == null && s.Slot.UnlockRequirements.AreMet) ?? slots.FirstOrDefault(s => s.Slot.UnlockRequirements.AreMet) ?? slots[0];
+
+    static object EquipTool(World w, Args a, Item item, ToolbeltCapability cap, IToolbeltEntity skill, IActiveToolbeltSlot slot)
+    {
+        var belt = skill.Toolbelt; bool on = belt.IsItemEquipped(item);
+        if (on && !cap.CanEquipQuantity) return new { equipped = item.Id, slot = slot.Slot.LocalId, skill = skill.LocalId, quantity = 1, already = true };
+        int have = Spendable(w, item), n = cap.CanEquipQuantity ? a.Int("quantity", 1) ?? have : 1, before = belt.GetEquippedQuantity(item);
+        if (have < 1 || n > have) throw Refused($"Only {have} {item.DisplayName} in the bank");
+        if (!cap.Requirements.AreMet || !slot.Slot.UnlockRequirements.AreMet) throw Refused($"{item.DisplayName} cannot go on the {skill.LocalId} toolbelt yet (requirements or slot)");
+        skill.ToolbeltEquipping.EquipItem(item, n, slot.Slot);
+        return belt.GetEquippedQuantity(item) > before ? new { equipped = item.Id, slot = slot.Slot.LocalId, skill = skill.LocalId, quantity = n, already = false }
+            : throw Refused($"The game did not equip {item.DisplayName} (bank full?)");
+    }
+
     static List<IFoodEntity> FoodsFor(World w, string? only)
     {
         var foods = Foods(w).Where(f => only == null || $"{f.DisplayName}".Equals(only, StringComparison.OrdinalIgnoreCase) || f.LocalId.Equals(only, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -277,8 +305,8 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
                 case "bury": arg = "item"; Buryable(w, a); break;
                 case "open": arg = "item"; Openable(w, a); break;
                 case "equip":
-                    arg = "item"; Wearable(w, a);
-                    arg = "slot"; if (a.Text("slot") is { } slot) FindSlot(w, slot);
+                    arg = "item"; var tool = Tool(w, a); if (tool == null) Wearable(w, a);
+                    arg = "slot"; if (a.Text("slot") is { } slot) { if (tool is { } t) ToolSlot(t.Slots, slot); else FindSlot(w, slot); }
                     break;
                 case "unequip": arg = "slot"; FindSlot(w, a.Need("slot")); break;
                 case "buy": arg = "id"; FindPurchase(w, a.Need("id")); break;
@@ -419,6 +447,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
 
     static object Equip(World w, Args a)
     {
+        if (Tool(w, a) is { } t) return EquipTool(w, a, t.Item, t.Kind, t.Skill, ToolSlot(t.Slots, a.Text("slot")));
         var (item, cap) = Wearable(w, a); var worn = w.Combat.Equipment;
         int have = Spendable(w, item), n = cap.CanEquipQuantity ? a.Int("quantity", 1) ?? have : 1;
         if (n > have) throw Refused($"Only {have} {item.DisplayName} in the bank");
