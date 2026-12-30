@@ -60,6 +60,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             "shop" => ShopList(w, a),
             "equipment" => EquipmentList(w),
             "farm" => FarmInfo(w),
+            "ranch" => Husbandry.RanchInfo(w),
             "quests" => Quests.List(w, a.Text("quest"), a.Flag("all")),
             "events" => Events(w, a.Int("limit", 1) ?? 20),
             "start" => Start(w, a.Need("action")),
@@ -76,6 +77,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             "prayer" => Prayer(w, a.Need("id"), a.Maybe("enabled")),
             "spell" => Spell(w, a.Need("id")),
             "farm_do" => FarmDo(w, a),
+            "ranch_do" => Husbandry.RanchDo(w, a.Need("do"), a.Need("land"), a.Text("with")),
             "quest_do" => Quests.Do(w, a.Need("quest")),
             "select_bait" => SelectBait(w, a),
             "guard" => SetGuard(a),
@@ -285,6 +287,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
                 case "spell": arg = "id"; Named(w.Combat.MagicSpells.ActiveSpells.Values, x => x.Data.LocalId, a.Need("id"), "spell"); break;
                 case "quest_do": arg = "quest"; Quests.Find(w, a.Need("quest")); break;
                 case "select_bait": arg = "item"; BaitItem(w, a); break;
+                case "ranch_do": Husbandry.CheckRanch(w, a.Need("do"), a.Need("land"), a.Text("with"), at => arg = at); break;
                 case "farm_do":
                     var farm = w.Entity<FarmingEntity>().Passive;
                     arg = "do";

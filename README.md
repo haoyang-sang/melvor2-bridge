@@ -79,6 +79,8 @@ to keep single commands for exceptions.
 - **Locked bank stacks** are never sold, buried, opened or equipped.
 - **The guard** covers Combat, Thieving and Agility while the game runs, not the offline calculation. It is off by
   default; a plan with `safety` switches it on.
+- **Farm and ranch:** a plan with `upkeep` harvests, replants and waters by itself, and pets animals, repairs pens and
+  replaces animals that die, whatever the character is doing.
 - **Plans never run during the offline calculation.** After time away the game first adds the missed progress; the plan
   goes on a few seconds later.
 - **One error does not stop the bridge.** An error in the game's code pauses the plan and is written to the loader's log.

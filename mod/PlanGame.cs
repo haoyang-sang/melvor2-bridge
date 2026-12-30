@@ -130,6 +130,14 @@ public sealed class PlanGame : IPlanGame, IDisposable
 
     public Outcome Run(string command, JsonElement args) => Try(() => _commands.Execute(command, args));
 
+    public IReadOnlyList<string> FarmCategories => Husbandry.FarmCategories(_w);
+    public CropFacts? FindCrop(string crop) => Husbandry.FindCrop(_w, crop);
+    public IReadOnlyList<PlotFacts> Plots => Husbandry.Plots(_w);
+    public AnimalFacts? FindAnimal(string animal) => Husbandry.FindAnimal(_w, animal);
+    public IReadOnlyList<PenFacts> Pens => Husbandry.PenFacts(_w);
+    public long Gold => Husbandry.Gold(_w);
+    public Outcome Tend(string what, string place, string? with) => Try(() => Husbandry.Tend(_w, what, place, with));
+
     public void SetSafety(double minHealthPercent) => _guard.Set(minHealthPercent, eat: true);
 
     public string? TakeDeath() => Interlocked.Exchange(ref _death, null) switch

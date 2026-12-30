@@ -2,6 +2,14 @@ character: Insubordinate
 goal: Act 1 first (quests 1 to 3, then levels for quest 4), then Firemaking 15, food and fishing
 safety:
   min_health: 50
+upkeep:
+  farm:
+    # Best Farming XP per hour first. Strawberry (level 21) is also what quest 7 needs for its cakes.
+    plant: {Allotments: [Strawberry, Lettuce, Onion, Potato]}
+  ranch:
+    # Wool for quest 4 (6) and rope for quest 5 (about 34). The pen on Land1 has room for 2.
+    animals: {Sheep: 2}
+    keep_gold: 1000
 steps:
   # Quest 1, Pointy Preparation: 24 arrows given, 3 targets shot. Claim it.
   - run: quest_do

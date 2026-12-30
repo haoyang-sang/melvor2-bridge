@@ -77,13 +77,13 @@ public sealed class World(Game game)
     public string? Held => ActiveComponent is CombatActionComponent { IsPaused: true } ? "The fight is paused in the game" : null;
 
     /// <summary>The first thing the action is short of, by name, or null when it has what it needs.</summary>
-    public string? Missing(GameAction x) => x.Lacks != null ? x.Lacks() : ShortOf(x.Costs);
+    public string? Missing(GameAction x) => x.Lacks != null ? x.Lacks() : Short(x.Costs);
 
-    string? ShortOf(RecipeIngredients? costs) => costs == null ? null
+    public string? Short(RecipeIngredients? costs) => costs == null ? null
         : costs.Items.FirstOrDefault(i => Bank.Inventory.GetQuantity(i.Item) < i.Quantity) is { } item ? $"{item.Item.DisplayName}"
         : costs.Currencies.FirstOrDefault(c => Bank.Wallet.GetQuantity(c.Currency) < c.Quantity) is { } money ? $"{money.Currency.DisplayName}" : null;
 
-    static bool Met(ConditionGroup? group) => group == null || group.AreMet;
+    public static bool Met(ConditionGroup? group) => group == null || group.AreMet;
 
     public IEnumerable<GameAction> Actions()
     {
@@ -196,7 +196,7 @@ public sealed class World(Game game)
                 {
                     Costs = info.Costs, Products = [.. info.Products],
                     // The game counts what a run really costs, after bonuses, and whether the product fits in the bank.
-                    Lacks = () => component.CanCreateRecipe(active) ? null : ShortOf(info.Costs) ?? "bank space",
+                    Lacks = () => component.CanCreateRecipe(active) ? null : Short(info.Costs) ?? "bank space",
                 };
         }
     }

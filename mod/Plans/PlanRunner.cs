@@ -25,6 +25,7 @@ public sealed class PlanRunner
         public string? Ending { get; set; }               // why the current step is over, while its action is still being stopped
         public bool EndSkipped { get; set; }              // ...and whether that counts as skipped
         public DateTime Seen { get; set; }                // the moment StepMs is counted up to
+        public bool ByHand { get; set; }                  // paused because somebody asked for it: upkeep rests too
         public bool InFlight { get; set; }                // a one-off command was begun and is not known to have ended
         public List<StepNote> Notes { get; set; } = [];
         [JsonIgnore] public int Idle;                     // looks in a row with nothing running
@@ -67,6 +68,12 @@ public sealed class PlanRunner
     DateTime _caughtUp;                         // nothing is done before this moment
     string? _lastError;
 
+    /// <summary>How often farms and animals are looked at, and how long after the game refused something or raised an error.</summary>
+    static readonly TimeSpan TendEvery = TimeSpan.FromSeconds(5), TendAgain = TimeSpan.FromMinutes(5);
+    DateTime _tendAt;                           // the next look at farms and animals
+    List<string> _needs = [];                   // what upkeep could not do, and why
+    (DateTime At, string What)? _tended;        // what upkeep did last
+
     public PlanRunner(PlanStore store, Func<DateTime> utcNow, Action<string> log)
     {
         (_store, _utcNow, _log) = (store, utcNow, log);
@@ -103,7 +110,9 @@ public sealed class PlanRunner
         }
         if (_looked is not { } last || last.Character != game.Character || (now - last.At).Duration() >= AwayGap) _caughtUp = now + CatchUp;
         _looked = (game.Character, now);
-        if (_plan == null || _at.State == "finished" || game.Character != _plan.Character) return;
+        if (_plan == null || game.Character != _plan.Character) return;
+        if (_plan.Upkeep != null && !_at.ByHand && now >= _caughtUp && (now >= _tendAt || _tendAt - now > TendAgain)) Tend(_plan.Upkeep, game, now);
+        if (_at.State == "finished") return;
         // The game forgets its low-health protection when it closes, and a dangerous action goes on after that. So the
         // plan's setting is given back at the first look, paused or not, before anything else and without waiting.
         if (!_safetySet && _plan.MinHealth is { } minHealth) game.SetSafety(minHealth);
@@ -112,6 +121,26 @@ public sealed class PlanRunner
         if (_plan.Steps[_at.Step] is DoStep doing) Do(doing, game, now);
         else Run((RunStep)_plan.Steps[_at.Step], game, now);
         Settle(now);
+    }
+
+    /// <summary>Looks after farms and animals. Whatever goes wrong here is told, and never stops the steps.</summary>
+    void Tend(Upkeep upkeep, IPlanGame game, DateTime now)
+    {
+        Caretaker.Report report;
+        try { report = Caretaker.Tend(upkeep, game); }
+        catch (Exception e)
+        {
+            _log($"Upkeep: {e}");
+            report = new([], [$"Something went wrong in the game: {e.Message}"], Refused: true);
+        }
+        _tendAt = now + (report.Refused ? TendAgain : TendEvery);
+        if (report.Done.Count > 0)
+        {
+            _tended = (now, string.Join("; ", report.Done));
+            Record(now, "upkeep", null, _tended.Value.What);
+        }
+        if (report.Needs.Count > 0 && !report.Needs.SequenceEqual(_needs)) Record(now, "upkeep needs", null, string.Join("; ", report.Needs));
+        _needs = report.Needs;
     }
 
     void Do(DoStep step, IPlanGame game, DateTime now)
@@ -270,7 +299,7 @@ public sealed class PlanRunner
     }
 
     /// <summary>What a save must not miss. Time counted is saved every half minute instead.</summary>
-    object Shape() => (_plan == null ? null : _at.State, _at.Why, _at.Step, _at.Round, _at.Started, _at.Ending, _at.EndSkipped, _at.Notes.Count, _at.InFlight);
+    object Shape() => (_plan == null ? null : _at.State, _at.Why, _at.Step, _at.Round, _at.Started, _at.Ending, _at.EndSkipped, _at.Notes.Count, (_at.InFlight, _at.ByHand));
 
     void Save(DateTime now)
     {
@@ -379,9 +408,10 @@ public sealed class PlanRunner
                 at.Notes.AddRange(plan.Steps.Take(same).Select(s => new StepNote(s.Number, "skipped", "the plan was applied past this step")));
             }
         }
-        if (paused) (at.State, at.Why) = ("paused", "Applied paused. Resume it to start.");
-        else if (_plan != null && _at.State == "paused") (at.State, at.Why) = ("paused", _at.Why);
+        if (paused) (at.State, at.Why, at.ByHand) = ("paused", "Applied paused. Resume it to start.", true);
+        else if (_plan != null && _at.State == "paused") (at.State, at.Why, at.ByHand) = ("paused", _at.Why, _at.ByHand);
         (_plan, _root, _at, _source, _file, _applied, _safetySet) = (plan, root, at, source, file, now, false);
+        (_tendAt, _needs, _tended) = (default, [], null);
         (_looked, _caughtUp) = ((game.Character, now), default);   // whoever applies a plan is looking at a game in play
         Record(now, "applied", null, $"{file}, {plan.Steps.Count} step{(plan.Steps.Count == 1 ? "" : "s")}" + (at.Step > 0 ? $", going on in step {at.Step + 1}" : "")
             + (at.State == "paused" ? ", paused" : ""));
@@ -402,8 +432,15 @@ public sealed class PlanRunner
     public void PauseByHand(string why)
     {
         Steerable();
-        if (_at.State != "running") return;
+        if (_at.State != "running")
+        {
+            // Paused already, by itself: now upkeep rests too.
+            _at.ByHand = true;
+            Settle(_utcNow());
+            return;
+        }
         Pause(_utcNow(), why);
+        _at.ByHand = true;
         Settle(_utcNow());
     }
 
@@ -413,6 +450,7 @@ public sealed class PlanRunner
         Steerable();
         if (_at.State != "paused") return;
         DateTime now = _utcNow();
+        (_at.ByHand, _tendAt) = (false, default);
         (_at.State, _at.Why, _at.Started, _at.Ending, _at.EndSkipped, _at.Idle, _at.BusySince, _at.Seen) = ("running", null, false, null, false, 0, null, now);
         _safetySet = false;
         Record(now, "resumed", _plan!.Steps[_at.Step]);
@@ -495,6 +533,13 @@ public sealed class PlanRunner
                 };
             }).ToList(),
             ["leftSeconds"] = Math.Ceiling(left / 1000),
+            ["upkeep"] = plan.Upkeep == null ? null : new
+            {
+                state = _at.ByHand ? "paused" : state == "waiting" ? "waiting" : "running",
+                looksAfter = new[] { plan.Upkeep.Farm == null ? null : "farm", plan.Upkeep.Ranch == null ? null : "ranch" }.OfType<string>().ToList(),
+                last = _tended is { } tended ? new { time = tended.At, what = tended.What } : null,
+                needs = _needs,
+            },
         };
     }
 }

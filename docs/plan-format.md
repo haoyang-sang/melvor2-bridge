@@ -17,6 +17,9 @@ goal: Woodcutting 30, then food for combat    # optional, free text, for people
 repeat: 1                       # optional: a number of rounds (1 to 10000), or forever
 safety:
   min_health: 50                # required when a step is Combat, Thieving or Agility; 0 to 95, 0 = off
+upkeep:                         # optional: farms and animals, looked after beside the steps
+  farm: true
+  ranch: true
 steps:                          # 1 to 200 steps, followed from the top
   - do: Woodcutting/OakTree     # an action id from `melvor2 actions`
     for: 2h                     # required: the longest the step may take
@@ -54,6 +57,7 @@ steps:                          # 1 to 200 steps, followed from the top
 | `loadout`, `spell` | `id` |
 | `prayer` | `id`, `enabled` (true or false) |
 | `farm_do` | `do` (harvest, water, compost, plant or buy), `plot` (an id or `all`), `recipe` for plant |
+| `ranch_do` | `do` (buy_land, build, add, pet or repair), `land` (an id from `melvor2 ranch`), `with`: the pen to build or upgrade to, or the animal to add |
 | `quest_do` | `quest` (an id from `melvor2 quests`): starts it, hands in what its step wants from the bank, or claims its rewards |
 | `select_bait` | `item`: the fishing bait to use |
 
@@ -68,6 +72,33 @@ it eats the selected food, and when that is not enough it stops the action, whic
 (`run: select_food`), or safety can only stop. The setting holds while the plan is running or paused, and is given back
 as soon as the game is started again. A plan with a dangerous step and no `safety` is refused; `min_health: 0` says you
 want none. Safety does not act while the game is working out offline progress.
+
+### Upkeep: farms and animals
+
+Crops and animals do not need the character, so they are looked after beside the steps, every few seconds:
+
+```yaml
+upkeep:
+  farm:                         # or just `farm: true` for the defaults
+    plant:                      # by kind of plot: a crop, or a list with the best one first
+      Allotments: [Strawberry, Onion, Potato]
+    water: true                 # default true
+    compost: Compost            # optional: put this on an empty plot before planting, while there is any
+  ranch:                        # or just `ranch: true`
+    pet: true                   # default true
+    repair: true                # default true: repairs a pen that is down to 90%
+    animals: {Sheep: 2}         # optional: have this many; buys what is missing, also when one dies of old age
+    keep_gold: 5000             # optional: buying an animal never leaves less than this
+```
+
+- **Farm:** a ripe plot is harvested, then planted again with the first crop of its list that is unlocked and has
+  seeds. A kind of plot that is not listed gets the crop it had. An empty plot with neither is left alone.
+- **Ranch:** products come by themselves, once an hour. Land and pens are not bought by upkeep: use `ranch_do` steps.
+- **When:** while the game is open and the plan is applied: also during a pause the plan made itself, and after its
+  last step. `plan pause` (or Pause in the game) rests upkeep too, until `plan resume`. `plan clear` ends it. What
+  ripened while the game was closed is harvested once the game is open again and has caught up.
+- **What it did** is in `plan log` (`upkeep`), and what it lacks (seeds, gold, bank space) in `plan status` under
+  `upkeep.needs`. It never stops the steps. When the game refuses something, it tries again after 5 minutes.
 
 ## How a plan runs
 

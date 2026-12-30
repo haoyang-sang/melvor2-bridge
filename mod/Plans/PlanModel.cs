@@ -33,7 +33,7 @@ public sealed record RunStep(int Number, string Name, bool PauseIfFails, string 
     : Step(Number, Name, PauseIfFails);
 
 /// <summary>Repeat: how many rounds, 0 for ever. MinHealth: null when the plan says nothing about safety.</summary>
-public sealed record Plan(string Character, string? Goal, int Repeat, double? MinHealth, IReadOnlyList<Step> Steps);
+public sealed record Plan(string Character, string? Goal, int Repeat, double? MinHealth, Upkeep? Upkeep, IReadOnlyList<Step> Steps);
 
 /// <summary>Reads a plan from JSON (the client turns the YAML file into JSON) and reports everything wrong with it.</summary>
 public static partial class PlanParser
@@ -58,11 +58,12 @@ public static partial class PlanParser
         ["prayer"] = [("id", Arg.Text, true), ("enabled", Arg.Flag, true)],
         ["spell"] = [("id", Arg.Text, true)],
         ["farm_do"] = [("do", Arg.Text, true), ("plot", Arg.Text, true), ("recipe", Arg.Text, false)],
+        ["ranch_do"] = [("do", Arg.Text, true), ("land", Arg.Text, true), ("with", Arg.Text, false)],
         ["quest_do"] = [("quest", Arg.Text, true)],
         ["select_bait"] = [("item", Arg.Text, true)],
     };
 
-    static readonly string[] s_top = ["character", "goal", "repeat", "safety", "steps"];
+    static readonly string[] s_top = ["character", "goal", "repeat", "safety", "upkeep", "steps"];
     static readonly string[] s_do = ["do", "for", "until", "name", "if_fails"], s_runKeys = ["run", "with", "name", "if_fails"];
     static readonly JsonElement s_noArguments = JsonDocument.Parse("{}").RootElement.Clone();
 
@@ -79,7 +80,7 @@ public static partial class PlanParser
         if (root.ValueKind != JsonValueKind.Object)
         {
             problems.Add(new("plan", $"A plan is a mapping with character and steps, not {Kind(root)}."));
-            return new Plan("", null, 1, null, steps);
+            return new Plan("", null, 1, null, null, steps);
         }
         foreach (var p in root.EnumerateObject())
             if (!s_top.Contains(p.Name)) problems.Add(new(p.Name, $"Unknown setting. A plan knows: {string.Join(", ", s_top)}."));
@@ -118,6 +119,8 @@ public static partial class PlanParser
             }
         }
 
+        Upkeep? upkeep = root.TryGetProperty("upkeep", out var u) ? ParseUpkeep(u, problems) : null;
+
         if (!root.TryGetProperty("steps", out var list)) problems.Add(new("steps", "A plan needs a list of steps."));
         else if (list.ValueKind != JsonValueKind.Array) problems.Add(new("steps", $"Must be a list of steps, not {Kind(list)}."));
         else if (list.GetArrayLength() is 0 or > MaxSteps) problems.Add(new("steps", $"A plan has 1 to {MaxSteps} steps."));
@@ -128,7 +131,7 @@ public static partial class PlanParser
             foreach (var e in list.EnumerateArray())
                 if (ParseStep(e, index++, names, problems) is { } step) steps.Add(step);
         }
-        return new Plan(character, goal, repeat, minHealth, steps);
+        return new Plan(character, goal, repeat, minHealth, upkeep, steps);
     }
 
     static Step? ParseStep(JsonElement e, int index, HashSet<string> names, List<Problem> problems)
@@ -285,6 +288,7 @@ public static class PlanCheck
     {
         if (plan.Character.Length > 0 && plan.Character != game.Character)
             problems.Add(new("character", $"This plan is for '{plan.Character}', but the open character is '{game.Character}'."));
+        if (plan.Upkeep != null) Caretaker.Check(plan.Upkeep, game, problems);
         bool dangerous = false;
         foreach (Step step in plan.Steps)
         {

@@ -23,6 +23,9 @@ static class Quests
         return int.TryParse(parts[1], out int n) && n >= 1 && n <= quest.ActiveSteps.Count ? all || quest.ActiveSteps[n - 1].State == QuestStepState.Complete : null;
     }
 
+    /// <summary>The game's text without its markup: "[b]Kill[/b] 5" is "Kill 5".</summary>
+    static string Plain(string text) => System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, @"\[img[^\]]*\].*?\[/img\]", ""), @"\[/?[a-z_]+[^\]]*\]", "").Trim();
+
     static object Task(World w, ActiveQuestTask t) => new
     {
         state = $"{t.State}",
@@ -32,7 +35,7 @@ static class Quests
             items = t.Costs.Items.Select(i => new { id = i.Item.Id, quantity = i.Quantity, have = w.Bank.Inventory.GetQuantity(i.Item) }),
             currencies = t.Costs.Currencies.Select(c => new { id = c.Currency.Id, quantity = c.Quantity, have = w.Bank.Wallet.GetQuantity(c.Currency) }),
         },
-        goals = t.ActiveGoals.Select(g => new { goal = g.GetBaseDescription(), progress = g.CurrentProgress, want = g.MaxProgress, done = g.IsComplete }),
+        goals = t.ActiveGoals.Select(g => new { goal = Plain(g.GetBaseDescription()), progress = g.CurrentProgress, want = g.MaxProgress, done = g.IsComplete }),
     };
 
     public static object List(World w, string? only, bool all) =>

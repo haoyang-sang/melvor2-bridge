@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "melvor2-bridge"
-version = "0.2.1"
+version = "0.3.0"
 description = "Read and control Melvor Idle 2 from the command line or an AI agent"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=5.1"]

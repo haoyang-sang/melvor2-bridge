@@ -13,12 +13,23 @@ sealed class FakeGame : IPlanGame
         public Dictionary<string, long> Needs = new();
     }
 
+    sealed class Plot { public string Category = "Allotments", State = "empty"; public string? Crop; public bool Watered, Composted; }
+    sealed class Pen { public Dictionary<string, int> Animals = new(); public List<string> Takes = []; public int Room, WantPets; public double Maintenance = 1; }
+
+    readonly Dictionary<string, Plot> _plots = new();
+    readonly Dictionary<string, Pen> _pens = new();
+    readonly Dictionary<string, (string Category, bool Unlocked)> _crops = new(StringComparer.OrdinalIgnoreCase)
+        { ["Potato"] = ("Allotments", true), ["Onion"] = ("Allotments", false), ["Penril"] = ("Herbs", true) };
+    readonly Dictionary<string, long> _animals = new(StringComparer.OrdinalIgnoreCase) { ["Sheep"] = 1000, ["Chicken"] = 100 };
+    readonly Dictionary<string, string> _failTend = new();
+    string? _brokenFarm;
+
     public DateTime Now = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     public bool Open = true;
     readonly Dictionary<string, Act> _actions = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, int> _levels = new(StringComparer.OrdinalIgnoreCase) { ["Woodcutting"] = 10, ["Fishing"] = 5, ["Mining"] = 1, ["Cooking"] = 1 };
     readonly Dictionary<string, int> _caps = new(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<string, long> _items = new(StringComparer.OrdinalIgnoreCase) { ["Oak Logs"] = 0, ["Raw Shrimp"] = 0, ["Shrimp"] = 0, ["Copper Ore"] = 0 };
+    readonly Dictionary<string, long> _items = new(StringComparer.OrdinalIgnoreCase) { ["Oak Logs"] = 0, ["Raw Shrimp"] = 0, ["Shrimp"] = 0, ["Copper Ore"] = 0, ["Compost"] = 0 };
     readonly Dictionary<string, bool> _quests = new() { ["MQ1"] = false, ["MQ1/1"] = false, ["MQ1/2"] = false };
     readonly Dictionary<string, string> _failRun = new();
     readonly List<string> _calls = [];
@@ -68,6 +79,44 @@ sealed class FakeGame : IPlanGame
                 case "caps": foreach (var x in f.Value.EnumerateObject()) _caps[x.Name] = x.Value.GetInt32(); break;
                 case "items": foreach (var x in f.Value.EnumerateObject()) _items[x.Name] = x.Value.GetInt64(); break;
                 case "quests": foreach (var x in f.Value.EnumerateObject()) _quests[x.Name] = x.Value.GetBoolean(); break;
+                case "gold": Gold = f.Value.GetInt64(); break;
+                case "brokenFarm": _brokenFarm = f.Value.GetString(); break;   // the game throws when asked for its plots
+                case "crops": foreach (var x in f.Value.EnumerateObject()) _crops[x.Name] = (_crops[x.Name].Category, x.Value.GetProperty("unlocked").GetBoolean()); break;
+                case "plots":
+                    foreach (var x in f.Value.EnumerateObject())
+                    {
+                        if (!_plots.TryGetValue(x.Name, out Plot? plot)) plot = _plots[x.Name] = new();
+                        foreach (var p in x.Value.EnumerateObject())
+                            switch (p.Name)
+                            {
+                                case "category": plot.Category = p.Value.GetString()!; break;
+                                case "crop": plot.Crop = p.Value.GetString(); break;
+                                case "state": plot.State = p.Value.GetString()!; break;   // empty, growing or ripe
+                                default: throw new CommandException("bad_request", $"fake plot: unknown field '{p.Name}'");
+                            }
+                    }
+                    break;
+                case "pens":
+                    foreach (var x in f.Value.EnumerateObject())
+                    {
+                        if (!_pens.TryGetValue(x.Name, out Pen? pen)) pen = _pens[x.Name] = new();
+                        foreach (var p in x.Value.EnumerateObject())
+                            switch (p.Name)
+                            {
+                                case "takes": pen.Takes = [.. p.Value.EnumerateArray().Select(t => t.GetString()!)]; break;
+                                case "room": pen.Room = p.Value.GetInt32(); break;
+                                case "animals": pen.Animals = p.Value.EnumerateObject().ToDictionary(n => n.Name, n => n.Value.GetInt32()); break;
+                                case "maintenance": pen.Maintenance = p.Value.GetDouble(); break;
+                                case "wantPets": pen.WantPets = p.Value.GetInt32(); break;
+                                default: throw new CommandException("bad_request", $"fake pen: unknown field '{p.Name}'");
+                            }
+                    }
+                    break;
+                case "failTend":   // piece of work: why it fails, or "" for one that works again
+                    foreach (var x in f.Value.EnumerateObject())
+                        if (x.Value.GetString() is { Length: > 0 } why) _failTend[x.Name] = why;
+                        else _failTend.Remove(x.Name);
+                    break;
                 case "failRun":   // command: why it fails, or "" for a command that works again
                     foreach (var x in f.Value.EnumerateObject())
                         if (x.Value.GetString() is { Length: > 0 } why) _failRun[x.Name] = why;
@@ -153,6 +202,48 @@ sealed class FakeGame : IPlanGame
         _calls.Add($"run {command} {JsonSerializer.Serialize(args)}");
         if (_exitOnRun) Environment.Exit(3);
         return _failRun.TryGetValue(command, out string? why) ? Outcome.Refused(why) : Outcome.Done;
+    }
+
+    public IReadOnlyList<string> FarmCategories => ["Allotments", "Herbs"];
+
+    public CropFacts? FindCrop(string crop)
+    {
+        string? id = _crops.Keys.FirstOrDefault(k => k.Equals(crop, StringComparison.OrdinalIgnoreCase));
+        return id == null ? null : new(id, id, _crops[id].Category, _crops[id].Unlocked, _items.GetValueOrDefault(id + " Seed") > 0 ? null : id + " Seed");
+    }
+
+    public IReadOnlyList<PlotFacts> Plots => _brokenFarm != null ? throw new InvalidOperationException(_brokenFarm)
+        : [.. _plots.Select(p => new PlotFacts(p.Key, p.Value.Category, p.Value.Crop, p.Value.State == "ripe", p.Value.State == "empty",
+            p.Value.State == "growing" && !p.Value.Watered, p.Value.State == "empty" && !p.Value.Composted))];
+
+    public AnimalFacts? FindAnimal(string animal)
+    {
+        string? id = _animals.Keys.FirstOrDefault(k => k.Equals(animal, StringComparison.OrdinalIgnoreCase));
+        return id == null ? null : new(id, id, true, _animals[id], null);
+    }
+
+    public IReadOnlyList<PenFacts> Pens => [.. _pens.Select(p => new PenFacts(p.Key, p.Value.Animals, p.Value.Takes, p.Value.Room, p.Value.Maintenance, p.Value.WantPets))];
+
+    public long Gold { get; private set; }
+
+    public Outcome Tend(string what, string place, string? with)
+    {
+        _calls.Add($"{what} {place}" + (with == null ? "" : " " + with));
+        if (_failTend.TryGetValue(what, out string? why)) return Outcome.Refused(why);
+        switch (what)
+        {
+            case "harvest": (_plots[place].State, _plots[place].Watered, _plots[place].Composted) = ("empty", false, false); break;
+            case "compost": _plots[place].Composted = true; _items[with!]--; break;
+            case "plant": (_plots[place].State, _plots[place].Crop) = ("growing", with); _items[with + " Seed"]--; break;
+            case "water": _plots[place].Watered = true; break;
+            case "pet": _pens[place].WantPets = 0; break;
+            case "repair": _pens[place].Maintenance = 1; break;
+            case "add":
+                _pens[place].Animals[with!] = _pens[place].Animals.GetValueOrDefault(with!) + 1;
+                (_pens[place].Room, Gold) = (_pens[place].Room - 1, Gold - _animals[with!]);
+                break;
+        }
+        return Outcome.Done;
     }
 
     public void SetSafety(double minHealthPercent) => _calls.Add($"safety {minHealthPercent}");
