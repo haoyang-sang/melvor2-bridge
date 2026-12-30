@@ -2,38 +2,25 @@
 import http.client
 import json
 import os
-import shutil
-import subprocess
-import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 from melvor2 import BridgeError, Client
 from melvor2.client import WINDOWS_CURL
+from tests.host import HAVE_DOTNET, Host
 
-HOST = os.path.join(os.path.dirname(__file__), "TestHost")
 
-
-@unittest.skipUnless(shutil.which("dotnet"), "needs the .NET SDK")
+@unittest.skipUnless(HAVE_DOTNET, "needs the .NET SDK")
 class ServerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        subprocess.run(["dotnet", "build", HOST, "-c", "Release", "--nologo", "-v", "q"], check=True, stdout=subprocess.DEVNULL)
-        cls.host = subprocess.Popen(["dotnet", os.path.join(HOST, "bin/Release/net10.0/TestHost.dll")], stdout=subprocess.PIPE, text=True)
-        cls.port = int(cls.host.stdout.readline())
-        cls.dir = tempfile.TemporaryDirectory()
-        cls.file = os.path.join(cls.dir.name, "connection.json")
-        with open(cls.file, "w") as f:
-            json.dump({"port": cls.port, "token": "secret"}, f)
-        cls.client = Client(cls.file)
+        cls.host = Host()
+        cls.port, cls.client = cls.host.port, cls.host.client
 
     @classmethod
     def tearDownClass(cls):
-        cls.host.terminate()
-        cls.host.wait()
-        cls.host.stdout.close()
-        cls.dir.cleanup()
+        cls.host.close()
 
     def raw(self, method="POST", path="/call", body='{"cmd":"echo"}', **headers):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -59,11 +46,38 @@ class ServerTest(unittest.TestCase):
         reply = json.loads(Client._curl(f"http://127.0.0.1:{self.port}/call", "secret", body))
         self.assertEqual(reply, {"ok": True, "data": {"item": text}})
 
+    @unittest.skipUnless(os.path.exists(WINDOWS_CURL), "WSL only")
+    def test_a_request_as_large_as_the_largest_plan_goes_through_windows_curl(self):
+        # A plan file may be 64 KB and is sent twice over, as data and as its text. Each character can take six in JSON.
+        text = '漢字 "ünï" \\\n' * 5000
+        self.assertLess(len(text.encode()), 64 * 1024 * 2)
+        body = json.dumps({"cmd": "echo", "args": {"plan": text, "source": text}})
+        self.assertGreater(len(body), 300_000)
+        reply = json.loads(Client._curl(f"http://127.0.0.1:{self.port}/call", "secret", body))
+        self.assertEqual(reply, {"ok": True, "data": {"plan": text, "source": text}})
+
+    def test_a_request_that_is_too_large_is_told_so(self):
+        with self.assertRaises(BridgeError) as e:
+            self.client.call("echo", text="x" * 1_100_000)
+        self.assertEqual(e.exception.code, "too_large")
+        status, reply = self.raw(body="{}", Content_Length="1100000")
+        self.assertEqual((status, reply["error"]["code"]), (413, "too_large"))
+
     def test_errors_carry_their_code(self):
         self.assertEqual([self.code(c) for c in ("refuse", "crash", "nonsense")], ["refused", "internal", "not_found"])
 
     def test_server_survives_a_crashing_command(self):
         self.code("crash")
+        self.assertEqual(self.client.call("echo", a=1), {"a": 1})
+
+    def test_a_reply_may_still_read_the_request(self):
+        self.assertEqual(self.client.call("lazy", b=1, a=2), ["b", "a"])
+
+    def test_a_reply_is_worked_out_on_the_main_thread(self):
+        self.assertEqual(self.client.call("lazy_thread"), [True])
+
+    def test_a_reply_that_cannot_be_written_is_an_error(self):
+        self.assertEqual(self.code("unwritable"), "internal")
         self.assertEqual(self.client.call("echo", a=1), {"a": 1})
 
     def test_retry_until_it_works(self):

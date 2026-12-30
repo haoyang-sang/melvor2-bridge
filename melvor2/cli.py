@@ -24,7 +24,9 @@ def _type(spec):
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog="melvor2", description="Read and control Melvor Idle 2.")
+    parser = argparse.ArgumentParser(
+        prog="melvor2", description="Read and control Melvor Idle 2.",
+        epilog="The plan commands can be written as two words: melvor2 plan apply FILE.")
     commands = parser.add_subparsers(dest="cmd", required=True)
     commands.add_parser("mcp", help="Run the MCP server on stdin/stdout")
     for name, (text, required, optional, _) in COMMANDS.items():
@@ -37,7 +39,18 @@ def build_parser():
     return parser
 
 
+def _plan_words():
+    return "".join(f"  melvor2 plan {name[5:]:<7} {text}\n" for name, (text, *_) in COMMANDS.items() if name.startswith("plan_"))
+
+
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["plan"]:
+        # "plan apply FILE" is how people say "plan_apply FILE".
+        if len(argv) == 1 or "plan_" + argv[1] not in COMMANDS:
+            print("usage: melvor2 plan <word> ...\n" + _plan_words(), file=sys.stderr, end="")
+            return 2
+        argv[:2] = ["plan_" + argv[1]]
     args = vars(build_parser().parse_args(argv))
     cmd = args.pop("cmd")
     if cmd == "mcp":

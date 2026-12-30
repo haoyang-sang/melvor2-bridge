@@ -46,7 +46,7 @@ public sealed class World(Game game)
 {
     public Game Game { get; } = game;
     public T Entity<T>() => Game.Entities.GetAllObjects().OfType<T>().First();
-    T? Find<T>() where T : class => Game.Entities.GetAllObjects().OfType<T>().FirstOrDefault();
+    public T? Find<T>() where T : class => Game.Entities.GetAllObjects().OfType<T>().FirstOrDefault();
     public BankEntity Bank => Entity<BankEntity>();
     public CombatEntity Combat => Entity<CombatEntity>();
 

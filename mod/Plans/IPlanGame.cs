@@ -1,0 +1,58 @@
+using System.Text.Json;
+
+namespace MelvorBridge.Plans;
+
+/// <summary>What one action looks like right now. Missing: the first material the bank is short of. Caution: something
+/// worth a warning before the action runs unattended (no food selected, for example).</summary>
+public sealed record ActionFacts(string Id, string Name, bool Unlocked, bool Dangerous, string? Missing, string? Caution);
+
+public enum OutcomeKind { Done, Refused, Busy }
+
+/// <summary>Busy: the game cannot do it at this moment (the character is stunned); ask again shortly.</summary>
+public readonly record struct Outcome(OutcomeKind Kind, string? Note = null)
+{
+    public static readonly Outcome Done = new(OutcomeKind.Done);
+    public static Outcome Refused(string why) => new(OutcomeKind.Refused, why);
+    public static Outcome Busy(string why) => new(OutcomeKind.Busy, why);
+}
+
+/// <summary>
+/// Everything the plan runner needs from the game with a character open. The mod answers from the live game, the
+/// tests from a script. Only ever used on the game's main thread.
+/// </summary>
+public interface IPlanGame
+{
+    string Character { get; }
+
+    /// <summary>Null when the game has no action with this id.</summary>
+    ActionFacts? Find(string action);
+    /// <summary>Ids that resemble one that was not found.</summary>
+    IReadOnlyList<string> Similar(string action);
+    bool IsRunning(string action);
+    /// <summary>What is running, as the game calls it, or null when the character is idle.</summary>
+    string? RunningName { get; }
+    /// <summary>Stops whatever is running and starts this instead. Done also when it was running already.</summary>
+    Outcome Start(string action);
+    /// <summary>False when the game will not stop right now. Never forces.</summary>
+    bool TryStop();
+
+    /// <summary>Null when there is no such skill.</summary>
+    int? Level(string skill);
+    int? LevelCap(string skill);
+    /// <summary>How many are in the bank. Null when no single item has that name.</summary>
+    long? Have(string item);
+
+    /// <summary>What is wrong with a one-off command, found without running it, or null. Place: the argument.</summary>
+    Problem? CheckCommand(string command, JsonElement args);
+    Outcome Run(string command, JsonElement args);
+
+    /// <summary>Low-health protection for dangerous actions; 0 switches it off.</summary>
+    void SetSafety(double minHealthPercent);
+    /// <summary>Once after the character died: what the death cost ("1 Bronze Sword"), or "" when it cost nothing. Null otherwise.</summary>
+    string? TakeDeath();
+    /// <summary>Why the low-health protection stopped an action, once, or null.</summary>
+    string? TakeSafetyStop();
+    bool BankFull { get; }
+    /// <summary>The most time away from the game that the game itself makes up for.</summary>
+    double MaxAwayMs { get; }
+}

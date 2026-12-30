@@ -11,6 +11,15 @@ public sealed class Guard(Action<string> log)
     public double MinHpPercent { get; private set; }
     public bool Eat { get; private set; } = true;
     public string? LastTrigger { get; private set; }
+    string? _stop;
+
+    /// <summary>What the guard stopped and at what health, told once: for a plan that wants to know why its action ended.</summary>
+    public string? TakeStop()
+    {
+        string? stop = _stop;
+        _stop = null;
+        return stop;
+    }
 
     public void Set(double minHpPercent, bool eat) { MinHpPercent = minHpPercent; Eat = eat; LastTrigger = null; }
 
@@ -33,6 +42,7 @@ public sealed class Guard(Action<string> log)
         // Not forced: a stunned character may only stop when the stun ends, so this is tried again next frame.
         if (!game.ActionManager.TryStopActive()) return;
         LastTrigger = $"{DateTime.Now:HH:mm:ss} stopped {what} at {hp.Current}/{hp.Max} HP";
+        _stop = $"{what} at {hp.Current}/{hp.Max} health";
         log("Guard: " + LastTrigger);
     }
 

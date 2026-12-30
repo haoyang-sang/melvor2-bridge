@@ -7,13 +7,16 @@ using GamesByMalcs.Melvor2.Core.InventoryWalletTransactions;
 using GamesByMalcs.Melvor2.Data.Items;
 using GamesByMalcs.Melvor2.Entities.Farming;
 using GamesByMalcs.Melvor2.Entities.Shop;
+using MelvorBridge.Plans;
 using MelvorModLoader;
 
 namespace MelvorBridge;
 
-/// <summary>Everything a client can ask for. Runs on the game's main thread.</summary>
-public sealed class Commands(Guard guard)
+/// <summary>Everything a client can ask for. Runs on the game's main thread. live: the open game as plans see it, or null.</summary>
+public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> live)
 {
+    readonly PlanCommands _plans = new(runner);
+
     sealed class Args(JsonElement json)
     {
         bool Get(string key, out JsonElement value)
@@ -24,8 +27,9 @@ public sealed class Commands(Guard guard)
         static CommandException Bad(string key, string want) => new("bad_request", $"'{key}' must be {want}");
         public string? Text(string key) => !Get(key, out var v) ? null : v.ValueKind == JsonValueKind.String ? v.GetString() : throw Bad(key, "text");
         public string Need(string key) => Text(key) is { Length: > 0 } s ? s : throw Bad(key, "given");
-        public bool Flag(string key, bool otherwise = false) => !Get(key, out var v) ? otherwise
+        public bool? Maybe(string key) => !Get(key, out var v) ? null
             : v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : throw Bad(key, "true or false");
+        public bool Flag(string key, bool otherwise = false) => Maybe(key) ?? otherwise;
         public int? Int(string key, int min) => !Get(key, out var v) ? null
             : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n) && n >= min ? n : throw Bad(key, $"a whole number of at least {min}");
         public double Number(string key, double min, double max) => Get(key, out var v) && v.ValueKind == JsonValueKind.Number
@@ -40,6 +44,8 @@ public sealed class Commands(Guard guard)
 
     public object? Execute(string name, JsonElement json)
     {
+        // A plan answers for itself, also while it waits for its character to be opened.
+        if (PlanCommands.Handles(name)) return _plans.Execute(name, json, live());
         if (GameAccess.CurrentGame is not { IsSaveLoaded: true } game) throw new CommandException("not_ready", "No character is open. Load one in the game first.");
         var w = new World(game);
         var a = new Args(json);
@@ -65,7 +71,7 @@ public sealed class Commands(Guard guard)
             "equip" => Equip(w, a),
             "unequip" => Unequip(w, a),
             "loadout" => Loadout(w, a.Need("id")),
-            "prayer" => Prayer(w, a.Need("id")),
+            "prayer" => Prayer(w, a.Need("id"), a.Maybe("enabled")),
             "spell" => Spell(w, a.Need("id")),
             "farm_do" => FarmDo(w, a),
             "guard" => SetGuard(a),
@@ -95,6 +101,7 @@ public sealed class Commands(Guard guard)
             currencies = Currencies(w),
             bank = new { used = bank.Inventory.StackCount, max = bank.Inventory.MaxStacks },
             guard = GuardInfo(),
+            plan = runner.Brief(live()),
         };
     }
 
@@ -190,7 +197,7 @@ public sealed class Commands(Guard guard)
 
     // ---- finding ----
 
-    static Item FindItem(World w, string text)
+    internal static Item FindItem(World w, string text)
     {
         if (w.Game.Data.TryGetObject<Item>(text, out var exact)) return exact;
         var all = w.Game.Data.GetDataRegistryOutput<Item>().GetAllObjects();
@@ -198,6 +205,93 @@ public sealed class Commands(Guard guard)
         if (hits.Count == 1) return hits[0];
         var near = (hits.Count > 1 ? hits : all.Where(i => $"{i.DisplayName}".Contains(text, StringComparison.OrdinalIgnoreCase))).Select(i => i.Id).Take(8).ToList();
         throw NotFound($"No single item is called '{text}'." + (near.Count > 0 ? " Did you mean: " + string.Join(", ", near) : ""));
+    }
+
+    static T Named<T>(IEnumerable<T> all, Func<T, string> id, string wanted, string kind) where T : class =>
+        all.FirstOrDefault(x => id(x).Equals(wanted, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown {kind} '{wanted}'");
+
+    static Item FoodItem(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item"));
+        return item.Capabilities.TryGet<FoodCapability>(out _) ? item : throw Refused($"{item.DisplayName} is not food");
+    }
+
+    static Item Buryable(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item"));
+        return item.Capabilities.TryGet<BuryCapability>(out _) ? item : throw Refused($"{item.DisplayName} cannot be buried");
+    }
+
+    static Item Openable(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item"));
+        return item.Capabilities.TryGet<OpenableCapability>(out _) ? item : throw Refused($"{item.DisplayName} cannot be opened");
+    }
+
+    static (Item Item, EquipmentCapability Kind) Wearable(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item"));
+        return item.Capabilities.TryGet<EquipmentCapability>(out var kind) ? (item, kind) : throw Refused($"{item.DisplayName} is not equipment");
+    }
+
+    static List<IFoodEntity> FoodsFor(World w, string? only)
+    {
+        var foods = Foods(w).Where(f => only == null || $"{f.DisplayName}".Equals(only, StringComparison.OrdinalIgnoreCase) || f.LocalId.Equals(only, StringComparison.OrdinalIgnoreCase)).ToList();
+        return foods.Count > 0 ? foods : throw NotFound($"'{only}' does not use food. Use one of: " + string.Join(", ", Foods(w).Select(f => f.LocalId)));
+    }
+
+    static EquipmentSlot FindSlot(World w, string name) => Named(w.Combat.Equipment.Config.EquipmentSlots, s => s.LocalId, name, "slot");
+
+    static ShopPurchase FindPurchase(World w, string id) => w.Entity<ShopEntity>().Shop.Purchases
+        .FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase) || x.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown purchase '{id}'. List them with 'shop'.");
+
+    static readonly string[] s_farmWork = ["harvest", "water", "compost", "plant", "buy"];
+
+    /// <summary>
+    /// What is wrong with a command that a plan wants to run later, as far as that can be told now: whether the
+    /// things it names exist and are of the right kind. Whether there is enough of them is for the moment it runs.
+    /// Returns the argument at fault and why, or null.
+    /// </summary>
+    internal static (string Arg, string Text)? Check(World w, string name, JsonElement json)
+    {
+        var a = new Args(json);
+        string arg = "";
+        try
+        {
+            switch (name)
+            {
+                case "select_food":
+                    arg = "item"; FoodItem(w, a);
+                    arg = "for"; FoodsFor(w, a.Text("for"));
+                    break;
+                case "sell": arg = "item"; FindItem(w, a.Need("item")); break;
+                case "bury": arg = "item"; Buryable(w, a); break;
+                case "open": arg = "item"; Openable(w, a); break;
+                case "equip":
+                    arg = "item"; Wearable(w, a);
+                    arg = "slot"; if (a.Text("slot") is { } slot) FindSlot(w, slot);
+                    break;
+                case "unequip": arg = "slot"; FindSlot(w, a.Need("slot")); break;
+                case "buy": arg = "id"; FindPurchase(w, a.Need("id")); break;
+                case "loadout": arg = "id"; Named(w.Combat.Loadouts.ActiveLoadouts.Values, x => x.Data.LocalId, a.Need("id"), "loadout"); break;
+                case "prayer": arg = "id"; Named(w.Combat.Prayer.ActivePrayers.Values, x => x.Data.LocalId, a.Need("id"), "prayer"); break;
+                case "spell": arg = "id"; Named(w.Combat.MagicSpells.ActiveSpells.Values, x => x.Data.LocalId, a.Need("id"), "spell"); break;
+                case "farm_do":
+                    var farm = w.Entity<FarmingEntity>().Passive;
+                    arg = "do";
+                    string what = a.Need("do");
+                    if (!s_farmWork.Contains(what)) throw new CommandException("bad_request", "'do' must be harvest, water, compost, plant or buy");
+                    arg = "plot";
+                    string plot = a.Need("plot");
+                    if (what == "buy" && plot == "all") throw new CommandException("bad_request", "Buy one plot at a time");
+                    if (plot != "all") Named(farm.ActivePlots.Values, x => x.Plot.LocalId, plot, "plot");
+                    arg = "recipe";
+                    if (what == "plant") Named(farm.ActiveCategories.Values.SelectMany(c => c.Recipes), r => r.LocalId, a.Need("recipe"), "recipe");
+                    break;
+            }
+            return null;
+        }
+        catch (CommandException e) { return (arg, e.Message); }
     }
 
     /// <summary>The bank stack a command wants to use up. A stack the player locked is never touched.</summary>
@@ -223,7 +317,7 @@ public sealed class Commands(Guard guard)
         if (!w.Game.ActionManager.TryStopActive()) throw new RetryException($"{w.RunningName} cannot be stopped right now (stunned?)");
     }
 
-    static object Start(World w, string id)
+    internal static object Start(World w, string id)
     {
         var x = w.Actions().FirstOrDefault(t => t.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown action '{id}'. List them with 'actions'.");
         if (x.Running) return new { started = x.Id, alreadyRunning = true };
@@ -258,12 +352,9 @@ public sealed class Commands(Guard guard)
 
     static object SelectFood(World w, Args a)
     {
-        var item = FindItem(w, a.Need("item"));
-        if (!item.Capabilities.TryGet<FoodCapability>(out _)) throw Refused($"{item.DisplayName} is not food");
+        var item = FoodItem(w, a);
         if (w.Bank.Inventory.GetQuantity(item) <= 0) throw Refused($"There is no {item.DisplayName} in the bank");
-        string? only = a.Text("for");
-        var foods = Foods(w).Where(f => only == null || $"{f.DisplayName}".Equals(only, StringComparison.OrdinalIgnoreCase) || f.LocalId.Equals(only, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (foods.Count == 0) throw NotFound($"'{only}' does not use food. Use one of: " + string.Join(", ", Foods(w).Select(f => f.LocalId)));
+        var foods = FoodsFor(w, a.Text("for"));
         foreach (var f in foods) if (f.Food.SelectedFood?.Item != item) f.Food.SelectFood(item);
         return new { food = item.Id, selectedFor = foods.Select(f => f.LocalId) };
     }
@@ -282,8 +373,7 @@ public sealed class Commands(Guard guard)
 
     static object Bury(World w, Args a)
     {
-        var item = FindItem(w, a.Need("item"));
-        if (!item.Capabilities.TryGet<BuryCapability>(out _)) throw Refused($"{item.DisplayName} cannot be buried");
+        var item = Buryable(w, a);
         int n = Amount(a, Spendable(w, item), item);
         var stats = w.Bank.ItemBurying.GetItemStats(item);
         try { w.Bank.ItemBurying.BuryItem(item, stats, n); }
@@ -293,8 +383,7 @@ public sealed class Commands(Guard guard)
 
     static object Open(World w, Args a)
     {
-        var item = FindItem(w, a.Need("item"));
-        if (!item.Capabilities.TryGet<OpenableCapability>(out _)) throw Refused($"{item.DisplayName} cannot be opened");
+        var item = Openable(w, a);
         int have = Spendable(w, item), n = Math.Min(Amount(a, have, item), 10_000);
         w.Bank.ItemOpening.OpenItem(item, n);
         int left = w.Bank.Inventory.GetQuantity(item);
@@ -303,8 +392,8 @@ public sealed class Commands(Guard guard)
 
     static object Buy(World w, Args a)
     {
-        var shop = w.Entity<ShopEntity>().Shop; string id = a.Need("id"); int n = a.Int("quantity", 1) ?? 1;
-        var p = shop.Purchases.FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase) || x.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown purchase '{id}'. List them with 'shop'.");
+        var shop = w.Entity<ShopEntity>().Shop; int n = a.Int("quantity", 1) ?? 1;
+        var p = FindPurchase(w, a.Need("id"));
         if (shop.IsPurchased(p)) throw Refused($"{p.DisplayName} is already bought");
         if (!p.Requirements.AreMet || !p.DisplayRequirements.AreMet) throw Refused($"{p.DisplayName} is locked");
         n = shop.CapPurchaseQuantity(p, n);
@@ -318,8 +407,7 @@ public sealed class Commands(Guard guard)
 
     static object Equip(World w, Args a)
     {
-        var item = FindItem(w, a.Need("item")); var worn = w.Combat.Equipment;
-        if (!item.Capabilities.TryGet<EquipmentCapability>(out var cap)) throw Refused($"{item.DisplayName} is not equipment");
+        var (item, cap) = Wearable(w, a); var worn = w.Combat.Equipment;
         int have = Spendable(w, item), n = cap.CanEquipQuantity ? a.Int("quantity", 1) ?? have : 1;
         if (n > have) throw Refused($"Only {have} {item.DisplayName} in the bank");
         var slots = worn.GetAvailableSlotsForItem(item); string? want = a.Text("slot");
@@ -330,8 +418,7 @@ public sealed class Commands(Guard guard)
 
     static object Unequip(World w, Args a)
     {
-        string name = a.Need("slot"); var eq = w.Combat.Equipment;
-        var slot = eq.Config.EquipmentSlots.FirstOrDefault(s => s.LocalId.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown slot '{name}'");
+        var eq = w.Combat.Equipment; var slot = FindSlot(w, a.Need("slot"));
         if (!eq.TryGetActiveSlot(slot, out var active) || !active.IsOccupied) throw Refused("That slot is empty");
         string item = active.Equipped!.Item.Id;
         w.Combat.ItemEquipping.UnequipSlot(slot);
@@ -340,23 +427,25 @@ public sealed class Commands(Guard guard)
 
     static object Loadout(World w, string id)
     {
-        var l = w.Combat.Loadouts.ActiveLoadouts.Values.FirstOrDefault(x => x.Data.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown loadout '{id}'");
+        var l = Named(w.Combat.Loadouts.ActiveLoadouts.Values, x => x.Data.LocalId, id, "loadout");
         if (!l.IsUnlocked) throw Refused("That loadout is locked");
         w.Combat.Loadouts.SwapToLoadout(l.Data);
         return new { loadout = l.Data.LocalId };
     }
 
-    static object Prayer(World w, string id)
+    /// <summary>enabled: on or off; left out, the prayer is switched over.</summary>
+    static object Prayer(World w, string id, bool? enabled)
     {
-        var p = w.Combat.Prayer.ActivePrayers.Values.FirstOrDefault(x => x.Data.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown prayer '{id}'");
+        var p = Named(w.Combat.Prayer.ActivePrayers.Values, x => x.Data.LocalId, id, "prayer");
         if (!p.UnlockRequirements.AreMet) throw Refused("That prayer is locked");
-        w.Combat.Prayer.TogglePrayer(p.Data);
-        return new { prayer = p.Data.LocalId, on = w.Combat.Prayer.IsPrayerSelected(p.Data) };
+        if (enabled != w.Combat.Prayer.IsPrayerSelected(p.Data)) w.Combat.Prayer.TogglePrayer(p.Data);
+        bool on = w.Combat.Prayer.IsPrayerSelected(p.Data);
+        return enabled == null || enabled == on ? new { prayer = p.Data.LocalId, on } : throw Refused($"The game did not switch that prayer {(on ? "off" : "on")}");
     }
 
     static object Spell(World w, string id)
     {
-        var s = w.Combat.MagicSpells.ActiveSpells.Values.FirstOrDefault(x => x.Data.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown spell '{id}'");
+        var s = Named(w.Combat.MagicSpells.ActiveSpells.Values, x => x.Data.LocalId, id, "spell");
         if (!s.IsAvailable) throw Refused("That spell is not available");
         w.Combat.MagicSpells.SelectSpell(s.Data);
         return new { spell = s.Data.LocalId };
