@@ -16,7 +16,8 @@ The game follows the applied plan by itself, also when nobody is connected, so w
 
 Write or edit the plan file with your file tools, check it with plan_check, apply it with plan_apply, and read \
 plan_status and plan_log to see how it went. plan_show returns the file in use. To change what the game does, edit \
-the file and apply it again: the running step goes on.
+the file and apply it again: the running step goes on. A paused plan stays paused until plan_resume. When it paused \
+because the player started something else in the game, ask the player before you resume it.
 
 Use the reading tools (status, skills, actions, bank, item, shop, equipment, farm, events) freely: they are how to \
 find the ids a plan needs. The other tools (start, stop, sell, buy, equip and so on) act on the game at once: keep \
@@ -26,7 +27,7 @@ A plan in short:
 
 character: <name from status>
 steps:
-  - do: Woodcutting/Oak        # an id from actions
+  - do: Woodcutting/OakTree    # an id from actions
     for: 2h                    # required; 10s to 7d
     until:                     # optional, any one ends the step
       level: {Woodcutting: 30}

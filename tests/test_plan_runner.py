@@ -392,6 +392,40 @@ class StunTest(PlanCase):
         self.assertEqual(self.advance(2)["state"], "paused")
 
 
+class HeldTest(PlanCase):
+    """The game can hold the running action still, as it does with a paused fight. Nothing happens meanwhile."""
+
+    def held(self):
+        self.apply(plan(OAK, SHRIMP))
+        self.advance(10)
+        self.calls()
+        self.call("fake", held="The fight is paused in the game")
+
+    def test_a_step_that_the_game_holds_still_counts_no_time_and_does_not_end(self):
+        self.held()
+        status = self.advance(600)
+        self.assertEqual((status["state"], status["step"]["name"], status["step"]["spentSeconds"]), ("running", "Woodcutting/Oak", 9))
+        self.assertEqual(self.calls(), [])
+
+    def test_the_status_says_what_the_plan_is_waiting_for(self):
+        self.held()
+        self.assertEqual(self.advance(5)["why"], "The fight is paused in the game. The plan goes on when the game does.")
+
+    def test_the_step_goes_on_when_the_game_lets_go(self):
+        self.held()
+        self.advance(600)
+        self.call("fake", held="")
+        status = self.advance(10)
+        self.assertEqual((status["why"], status["step"]["spentSeconds"]), (None, 19))
+        self.advance(42)
+        self.assertEqual(self.calls(), ["stop", "start Fishing/Shrimp"])
+
+    def test_another_action_started_by_hand_still_pauses_the_plan(self):
+        self.held()
+        self.call("fake", running="Mining/Copper")
+        self.assertEqual(self.advance(5)["state"], "paused")
+
+
 class EndingTest(PlanCase):
     def test_an_action_started_outside_while_a_step_could_not_stop_is_left_alone(self):
         """The step's time is up but the character is stunned. Before the stun ends, the player starts something else."""
@@ -788,11 +822,40 @@ class ReapplyTest(PlanCase):
         self.advance(1)
         self.assertEqual(self.calls(), ["start Mining/Copper"])
 
-    def test_applying_over_a_paused_plan_runs_it_again_with_its_time_kept(self):
+    def test_applying_over_a_paused_plan_leaves_it_paused_with_its_time_kept(self):
         self.call("plan_pause")
         status = self.apply(plan(OAK, SHRIMP, self.COPPER))
-        self.assertEqual((status["state"], status["step"]["spentSeconds"]), ("running", 30))
+        self.assertEqual((status["state"], status["why"], status["step"]["spentSeconds"]), ("paused", "Paused by command.", 30))
+        self.assertIn("plan resume", status["hint"])
+        self.advance(60)
+        self.assertEqual(self.calls(), [])
+        self.call("plan_resume")
         self.assertEqual(self.advance(6)["step"]["spentSeconds"], 35)
+
+    def test_applying_does_not_take_the_game_back_from_an_action_started_by_hand(self):
+        self.call("fake", running="Mining/Copper")
+        self.advance(5)
+        self.calls()
+        status = self.apply(plan({**OAK, "for": "2m"}, SHRIMP))
+        self.assertEqual(status["state"], "paused")
+        self.assertIn("Copper Ore", status["why"])
+        self.advance(60)
+        self.assertEqual(self.calls(), [])
+
+    def test_a_paused_plan_stays_paused_whatever_is_applied_over_it(self):
+        self.call("plan_pause")
+        for flags in ({}, {"restart": True}):
+            with self.subTest(flags):
+                status = self.apply(plan(self.COPPER), **flags)
+                self.assertEqual((status["state"], status["step"]["number"], status["step"]["spentSeconds"]), ("paused", 1, 0))
+                self.advance(10)
+                self.assertEqual(self.calls(), [])
+        self.call("plan_resume")
+        self.advance(1)
+        self.assertEqual(self.calls(), ["start Mining/Copper"])
+
+    def test_a_plan_that_runs_gets_no_hint_about_resuming(self):
+        self.assertNotIn("hint", self.apply(plan(OAK, SHRIMP, self.COPPER)))
 
     def test_applying_over_a_finished_plan_begins_at_the_top(self):
         self.advance(400)
@@ -806,7 +869,8 @@ class ReapplyTest(PlanCase):
         self.call("fake", failRun={"sell": ""})
         self.calls()
         status = self.apply(plan(OAK, {"run": "sell", "with": {"item": "Oak Logs", "quantity": 5}}, SHRIMP))
-        self.assertEqual((status["state"], status["step"]["number"]), ("running", 2))
+        self.assertEqual((status["state"], status["step"]["number"]), ("paused", 2))
+        self.call("plan_resume")
         self.advance(2)
         self.assertEqual(self.calls(), ['run sell {"item":"Oak Logs","quantity":5}', "start Fishing/Shrimp"])
 

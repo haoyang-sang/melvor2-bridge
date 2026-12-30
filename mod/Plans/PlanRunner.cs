@@ -146,12 +146,19 @@ public sealed class PlanRunner
             return;
         }
 
+        bool running = game.IsRunning(step.Action);
+        if (running && game.Held != null)
+        {
+            // The game holds the action still, as with a paused fight: nothing happens, so no time counts and nothing ends.
+            (_at.Seen, _at.Idle) = (now, 0);
+            return;
+        }
         // Time away from the game counts too, as far as the game itself makes up for it.
         double passed = (now - _at.Seen).TotalMilliseconds;
         if (passed > 0) _at.StepMs += Math.Min(passed, game.MaxAwayMs);
         _at.Seen = now;
 
-        if (game.IsRunning(step.Action))
+        if (running)
         {
             _at.Idle = 0;
             if (PlanCheck.Reached(step, game) is { } goal) End(step, game, now, $"reached {goal}");
@@ -348,7 +355,8 @@ public sealed class PlanRunner
     /// <summary>
     /// Makes this the plan to follow. Nothing changes when the plan is refused. When the new plan still has the step
     /// the old one is in (same name, same action or command), it goes on there, with the time the step has had;
-    /// otherwise, or with <paramref name="restart"/>, it begins at the top.
+    /// otherwise, or with <paramref name="restart"/>, it begins at the top. A paused plan stays paused, for the reason
+    /// it had: whoever paused it, by hand or by starting something else in the game, is not overruled by a new file.
     /// </summary>
     public object Apply(JsonElement root, string source, string file, bool restart, bool paused, IPlanGame game)
     {
@@ -372,14 +380,17 @@ public sealed class PlanRunner
             }
         }
         if (paused) (at.State, at.Why) = ("paused", "Applied paused. Resume it to start.");
+        else if (_plan != null && _at.State == "paused") (at.State, at.Why) = ("paused", _at.Why);
         (_plan, _root, _at, _source, _file, _applied, _safetySet) = (plan, root, at, source, file, now, false);
         (_looked, _caughtUp) = ((game.Character, now), default);   // whoever applies a plan is looking at a game in play
-        Record(now, "applied", null, $"{file}, {plan.Steps.Count} step{(plan.Steps.Count == 1 ? "" : "s")}" + (at.Step > 0 ? $", going on in step {at.Step + 1}" : ""));
+        Record(now, "applied", null, $"{file}, {plan.Steps.Count} step{(plan.Steps.Count == 1 ? "" : "s")}" + (at.Step > 0 ? $", going on in step {at.Step + 1}" : "")
+            + (at.State == "paused" ? ", paused" : ""));
         Guarded(() => _store.Keep(source, now));
         Save(now);
         _log($"Plan applied: {file}");
         var status = Status(game);
         status["warnings"] = Warnings(warnings);
+        if (at.State == "paused") status["hint"] = "The plan is paused, so nothing was started. Use plan resume to go on.";
         return status;
     }
 
@@ -451,7 +462,8 @@ public sealed class PlanRunner
         // A running plan only runs for its own character.
         (string state, string? why) = _at.State != "running" ? (_at.State, _at.Why)
             : game?.Character != plan.Character ? ("waiting", (game == null ? "No character is open." : $"'{game.Character}' is open.") + $" The plan goes on when '{plan.Character}' is.")
-            : _utcNow() < _caughtUp ? ("running", "The game was away. The plan goes on in a moment, once the game has caught up.") : ("running", null);
+            : _utcNow() < _caughtUp ? ("running", "The game was away. The plan goes on in a moment, once the game has caught up.")
+            : _at.Started && game is { Held: { } held } ? ("running", $"{held}. The plan goes on when the game does.") : ("running", null);
         return new()
         {
             ["state"] = state,

@@ -39,8 +39,8 @@ public sealed class Guard(Action<string> log)
             }
         if (Percent(hp.Current, hp.Max) >= MinHpPercent) return;
         string what = world.RunningName ?? "action";
-        // Not forced: a stunned character may only stop when the stun ends, so this is tried again next frame.
-        if (!game.ActionManager.TryStopActive()) return;
+        // A stunned character may only stop when the stun ends, so this is tried again next frame.
+        if (!world.TryStop()) return;
         LastTrigger = $"{DateTime.Now:HH:mm:ss} stopped {what} at {hp.Current}/{hp.Max} HP";
         _stop = $"{what} at {hp.Current}/{hp.Max} health";
         log("Guard: " + LastTrigger);

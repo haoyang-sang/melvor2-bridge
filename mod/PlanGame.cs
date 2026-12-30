@@ -62,14 +62,12 @@ public sealed class PlanGame : IPlanGame, IDisposable
 
     public string Character => _w.Game.CharacterName;
 
-    string? Missing(GameAction x) => x.Costs?.Items.FirstOrDefault(i => _bank.Inventory.GetQuantity(i.Item) < i.Quantity)?.Item.DisplayName.ToString();
-
     static string? Caution(GameAction x) => x.Component.Entity is not IFoodEntity eater ? null
         : eater.Food.SelectedFood is not { } food ? "no food is selected for it, so safety can only stop it"
         : eater.Food.Inventory.GetQuantity(food.Item) <= 0 ? "its food has run out, so safety can only stop it" : null;
 
     public ActionFacts? Find(string action) => !_actions.TryGetValue(action, out var x) ? null
-        : new ActionFacts(x.Id, x.Name, x.Unlocked(), x.Component.Entity is IFoodEntity, Missing(x), Caution(x));
+        : new ActionFacts(x.Id, x.Name, x.Unlocked(), x.Component.Entity is IFoodEntity, _w.Missing(x), Caution(x));
 
     public IReadOnlyList<string> Similar(string action)
     {
@@ -84,6 +82,8 @@ public sealed class PlanGame : IPlanGame, IDisposable
     public bool IsRunning(string action) => _actions.TryGetValue(action, out var x) && x.Running;
 
     public string? RunningName => _w.RunningName;
+
+    public string? Held => _w.Held;
 
     /// <summary>A refusal by the bridge or the game is an answer; so is an error in the game's own code, which must not be tried again and again.</summary>
     static Outcome Try(Action act)
@@ -100,7 +100,7 @@ public sealed class PlanGame : IPlanGame, IDisposable
 
     public Outcome Start(string action) => Try(() => Commands.Start(_w, action));
 
-    public bool TryStop() => _w.Game.ActionManager.TryStopActive();
+    public bool TryStop() => _w.TryStop();
 
     ExperienceComponent? Skill(string name)
     {

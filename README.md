@@ -3,8 +3,8 @@
 Plan what a **Melvor Idle 2** character does in a YAML file, and have the game follow it by itself. Read the game and
 give it single commands from the command line or an AI agent.
 
-> **Status: not yet tested inside the running game.** The mod compiles against game version 0.11.9-alpha.7. The plan
-> engine, server, client, CLI and MCP server are tested without the game; the code that touches the game is not.
+> **Status: early, and run in the real game** (version 0.11.9-alpha.7) for reading and for plans with crafting steps.
+> Combat, thieving and agility steps and most single commands have only been tested without the game.
 > Back up your save first.
 
 ```
@@ -32,13 +32,13 @@ It works from Windows and from WSL2, where it goes through Windows' `curl.exe`.
 ```yaml
 character: Insubordinate
 steps:
-  - do: Woodcutting/Oak
+  - do: Woodcutting/OakTree
     for: 2h
     until:
       level: {Woodcutting: 20}
   - run: sell
     with: {item: Oak Logs, quantity: all}
-  - do: Fishing/Shrimp
+  - do: Fishing/ShallowPools
     for: 7d
 ```
 
@@ -49,7 +49,7 @@ melvor2 plan status                      # where it is, and why it paused if it 
 ```
 
 To change what the game does, edit the file and apply it again: the running step goes on, with its time kept. A step
-ends when its time is up or a goal is reached. The plan pauses when you start something else in the game, when the
+ends when its time is up or a goal is reached. A paused plan stays paused until you resume it. The plan pauses when you start something else in the game, when the
 character dies, and when a command in it fails. It survives a game restart, and time away counts for the step that was
 running. The whole format and every rule: [docs/plan-format.md](docs/plan-format.md). In the game, the plan has a window
 under **Mods (F1)**.
@@ -59,7 +59,7 @@ under **Mods (F1)**.
 ```bash
 melvor2 status
 melvor2 actions --skill Woodcutting
-melvor2 start Woodcutting/Oak
+melvor2 start Woodcutting/OakTree
 melvor2 select_food "Shrimp"
 melvor2 guard 40                          # eat below 40% health, stop the action if that is not enough
 melvor2 sell "Normal Log" all --dryRun    # show the price, sell nothing

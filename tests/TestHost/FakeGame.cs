@@ -21,7 +21,7 @@ sealed class FakeGame : IPlanGame
     readonly Dictionary<string, long> _items = new(StringComparer.OrdinalIgnoreCase) { ["Oak Logs"] = 0, ["Raw Shrimp"] = 0, ["Shrimp"] = 0, ["Copper Ore"] = 0 };
     readonly Dictionary<string, string> _failRun = new();
     readonly List<string> _calls = [];
-    string? _running, _safetyStop, _broken, _lost;
+    string? _running, _safetyStop, _broken, _lost, _held;
     bool _stunned, _full, _died, _exitOnRun;
 
     public FakeGame()
@@ -55,6 +55,7 @@ sealed class FakeGame : IPlanGame
                 case "now": Now = f.Value.GetDateTime().ToUniversalTime(); break;
                 case "running": _running = f.Value.GetString() is { Length: > 0 } id ? id : null; break;
                 case "stunned": _stunned = f.Value.GetBoolean(); break;
+                case "held": _held = f.Value.GetString() is { Length: > 0 } holding ? holding : null; break;   // the game holds the running action still
                 case "bankFull": _full = f.Value.GetBoolean(); break;
                 case "died": _died = f.Value.GetBoolean(); break;
                 case "lost": _lost = f.Value.GetString(); break;   // what the death cost
@@ -104,6 +105,8 @@ sealed class FakeGame : IPlanGame
         : string.Equals(_running, action, StringComparison.OrdinalIgnoreCase);
 
     public string? RunningName => _running == null ? null : _actions.TryGetValue(_running, out var a) ? a.Name : _running;
+
+    public string? Held => _running == null ? null : _held;
 
     public Outcome Start(string action)
     {

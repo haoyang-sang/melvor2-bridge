@@ -31,6 +31,8 @@ public interface IPlanGame
     bool IsRunning(string action);
     /// <summary>What is running, as the game calls it, or null when the character is idle.</summary>
     string? RunningName { get; }
+    /// <summary>Why the running action stands still although it is running ("The fight is paused in the game"), or null.</summary>
+    string? Held { get; }
     /// <summary>Stops whatever is running and starts this instead. Done also when it was running already.</summary>
     Outcome Start(string action);
     /// <summary>False when the game will not stop right now. Never forces.</summary>

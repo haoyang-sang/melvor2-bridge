@@ -43,6 +43,13 @@ public sealed class BridgeMod : IMod
             return live;
         }
         commands = new Commands(guard, runner, Live);
+
+        // First the one step that can fail, a port to listen on: when loading fails, nothing may be left running.
+        // Requests that come in before the frame handler below is added wait for it.
+        var server = new HttpServer(token, async (name, args) =>
+            await jobs.Run(() => commands.Execute(name, args), TimeSpan.FromSeconds(10)));
+        int port = server.Start(DefaultPort);
+        WriteConnection(port, token);
         var window = new PlanWindow(ctx, runner, Live);
 
         // The loader drops a frame handler for good the first time it throws, so no part may throw, and one part's
@@ -73,11 +80,6 @@ public sealed class BridgeMod : IMod
             });
             Part("plan window", window.OnFrame);
         };
-
-        var server = new HttpServer(token, async (name, args) =>
-            await jobs.Run(() => commands.Execute(name, args), TimeSpan.FromSeconds(10)));
-        int port = server.Start(DefaultPort);
-        WriteConnection(port, token);
         ctx.Log($"Listening on 127.0.0.1:{port}");
     }
 

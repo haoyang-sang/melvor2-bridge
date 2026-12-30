@@ -27,7 +27,7 @@ COMMANDS = {
     "events": ("The game's own event log, newest first.", {}, {"limit": p(I, "How many (default 20)")}, False),
     "start": ("Direct control: start an action now. Replaces the running one, and a running plan pauses. "
               "For anything that should run over time, put it in the plan file instead.",
-              {"action": p(S, "Id from 'actions', e.g. Woodcutting/Oak")}, {}, True),
+              {"action": p(S, "Id from 'actions', e.g. Woodcutting/OakTree")}, {}, True),
     "stop": ("Direct control: stop the running action now. A running plan pauses.", {}, {}, True),
     "eat": ("Eat the selected food once.", {}, {}, True),
     "select_food": ("Choose the food to eat.", ITEM, {"for": p(S, "Combat, Thieving or Agility (default: all)")}, True),
@@ -54,7 +54,8 @@ COMMANDS = {
     "plan_check": ("Check a plan file against the game: every problem, warnings, and how long it runs. Changes nothing.",
                    PLAN_FILE, {}, False),
     "plan_apply": ("Make a plan file the plan the game follows by itself. All or nothing: a file with a problem "
-                   "changes nothing. Goes on in the step that is running when the file still has that step.",
+                   "changes nothing. Goes on in the step that is running when the file still has that step. "
+                   "A paused plan stays paused until plan_resume.",
                    PLAN_FILE, {"restart": p(B, "Begin at the first step"),
                                "paused": p(B, "Do not start anything until the plan is resumed")}, True),
     "plan_status": ("The plan being followed: state, current step, time left, how each step ended.", {}, {}, False),

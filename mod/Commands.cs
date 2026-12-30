@@ -92,7 +92,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             {
                 skill = $"{action.Entity.DisplayName}", name = action.CurrentDescription?.DisplayName.ToString(),
                 id = w.Actions().FirstOrDefault(x => ReferenceEquals(x.Component, action) && x.Running)?.Id,
-                dangerous = w.ActionIsDangerous,
+                dangerous = w.ActionIsDangerous, held = w.Held,
                 progress = timer is { IsRunning: true } ? timer.Progress : (double?)null, intervalMs = timer is { IsRunning: true } ? timer.WaitTime : (double?)null,
             },
             hp = new { current = hp.Current, max = hp.Max, percent = hp.Max > 0 ? Math.Round(100.0 * hp.Current / hp.Max, 1) : 0 },
@@ -116,7 +116,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
 
     static object Describe(World w, GameAction x) => new
     {
-        id = x.Id, name = x.Name, unlocked = x.Unlocked(), running = x.Running,
+        id = x.Id, name = x.Name, unlocked = x.Unlocked(), running = x.Running, missing = w.Missing(x),
         costs = x.Costs == null ? null : new
         {
             items = x.Costs.Items.Select(i => new { id = i.Item.Id, quantity = i.Quantity, have = w.Bank.Inventory.GetQuantity(i.Item) }),
@@ -184,8 +184,11 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
         var cb = w.Combat;
         return new
         {
-            slots = cb.Equipment.Config.EquipmentSlots.Select(s => cb.Equipment.TryGetActiveSlot(s, out var x) && x.IsOccupied
-                ? new { slot = s.LocalId, item = (string?)x.Equipped!.Item.Id, quantity = x.Quantity } : new { slot = s.LocalId, item = (string?)null, quantity = 0 }),
+            // A slot can also be taken up by something worn in another slot, as the off hand is by a two-handed weapon.
+            slots = cb.Equipment.Config.EquipmentSlots.Select(s => !cb.Equipment.TryGetActiveSlot(s, out var x) || x.IsEmpty
+                ? new { slot = s.LocalId, item = (string?)null, quantity = 0, takenUpBy = (string?)null }
+                : x.IsOccupied ? new { slot = s.LocalId, item = (string?)null, quantity = 0, takenUpBy = (string?)x.Equipped.Item.Id }
+                : new { slot = s.LocalId, item = (string?)x.Equipped.Item.Id, quantity = x.Quantity, takenUpBy = (string?)null }),
             loadouts = cb.Loadouts.ActiveLoadouts.Values.Select(l => new { id = l.Data.LocalId, name = $"{l.Name}", unlocked = l.IsUnlocked, current = ReferenceEquals(l, cb.Loadouts.CurrentLoadout) }),
             prayers = cb.Prayer.ActivePrayers.Values.Where(p => p.UnlockRequirements.AreMet).Select(p => new { id = p.Data.LocalId, name = $"{p.DisplayName}", on = cb.Prayer.IsPrayerSelected(p.Data) }),
             spells = cb.MagicSpells.ActiveSpells.Values.Where(s => s.IsAvailable).Select(s => new { id = s.Data.LocalId, name = $"{s.Data.DisplayName}", on = s.IsSelected }),
@@ -313,8 +316,8 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
 
     static void StopCurrent(World w)
     {
-        // Not forced: a forced stop would skip a thieving stun, which the game's own Stop button cannot do.
-        if (!w.Game.ActionManager.TryStopActive()) throw new RetryException($"{w.RunningName} cannot be stopped right now (stunned?)");
+        // Never forced, and not during a thieving stun: the game's own Stop button is disabled until the stun is over.
+        if (!w.TryStop()) throw new RetryException($"{w.RunningName} cannot be stopped right now" + (w.Stunned ? ": the character is stunned" : ""));
     }
 
     internal static object Start(World w, string id)
@@ -322,14 +325,14 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
         var x = w.Actions().FirstOrDefault(t => t.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown action '{id}'. List them with 'actions'.");
         if (x.Running) return new { started = x.Id, alreadyRunning = true };
         if (!x.Unlocked()) throw Refused($"{x.Name} is locked");
-        string? missing = x.Costs?.Items.FirstOrDefault(i => w.Bank.Inventory.GetQuantity(i.Item) < i.Quantity)?.Item.DisplayName.ToString();
-        if (missing != null) throw Refused($"Not enough {missing} for {x.Name}");
+        if (w.Missing(x) is { } missing) throw Refused($"Not enough {missing} for {x.Name}");
         // Selecting the running target again means "stop" in several skills, so always start from a standstill.
         StopCurrent(w);
-        x.Select();
-        if (!x.Component.IsStarted) x.Component.TryStart();
-        if (!x.Running) throw Refused($"The game did not start {x.Name}. Nothing is running now.");
-        return new { started = x.Id, alreadyRunning = false };
+        x.Begin();
+        if (x.Running) return new { started = x.Id, alreadyRunning = false };
+        // Whatever the game may have begun instead is not what was asked for.
+        w.Game.ActionManager.TryStopActive();
+        throw Refused($"The game did not start {x.Name}. Nothing is running now.");
     }
 
     static object Stop(World w)
@@ -419,10 +422,11 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
     static object Unequip(World w, Args a)
     {
         var eq = w.Combat.Equipment; var slot = FindSlot(w, a.Need("slot"));
-        if (!eq.TryGetActiveSlot(slot, out var active) || !active.IsOccupied) throw Refused("That slot is empty");
-        string item = active.Equipped!.Item.Id;
+        if (!eq.TryGetActiveSlot(slot, out var active) || active.IsEmpty) throw Refused("That slot is empty");
+        // For a slot taken up by something worn elsewhere, the game takes that thing off.
+        string item = active.Equipped.Item.Id;
         w.Combat.ItemEquipping.UnequipSlot(slot);
-        return !active.IsOccupied ? new { unequipped = item } : throw Refused("The game did not take it off (bank full?)");
+        return active.IsEmpty ? new { unequipped = item } : throw Refused("The game did not take it off (bank full?)");
     }
 
     static object Loadout(World w, string id)

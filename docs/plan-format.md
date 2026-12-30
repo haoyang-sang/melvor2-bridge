@@ -18,16 +18,16 @@ repeat: 1                       # optional: a number of rounds (1 to 10000), or 
 safety:
   min_health: 50                # required when a step is Combat, Thieving or Agility; 0 to 95, 0 = off
 steps:                          # 1 to 200 steps, followed from the top
-  - do: Woodcutting/Oak         # an action id from `melvor2 actions`
+  - do: Woodcutting/OakTree     # an action id from `melvor2 actions`
     for: 2h                     # required: the longest the step may take
     until:                      # optional: the step ends early when ANY of these is reached
       level: {Woodcutting: 30}
       have: {Oak Logs: 2000}
   - run: sell                   # a one-off command, run once
     with: {item: Oak Logs, quantity: all}
-  - do: Combat/Farm/Chicken
+  - do: Combat/GolbinForest/MindGolbin
     for: 45m
-    name: chickens              # optional, 1 to 60 characters, unique in the file
+    name: golbins               # optional, 1 to 60 characters, unique in the file
     if_fails: pause             # optional: skip or pause
 ```
 
@@ -78,6 +78,7 @@ want none. Safety does not act while the game is working out offline progress.
 | Another action is started, in the game or with `melvor2 start` | The plan pauses |
 | The action stops for another reason: death, safety, a full bank, Stop pressed | The plan pauses and says why |
 | The character is stunned and cannot stop | Tried again until it can; never forced. After 5 minutes the plan pauses |
+| The fight is paused in the game | The plan waits. The step's clock stops until the fight goes on |
 | The game is closed, on its menu, or the PC is asleep | The time away counts for the step that was running, up to what the game makes up for (24 hours). Steps change only when the game is open again |
 | Another character is open | The plan waits and touches nothing |
 | The last step is done | The action is stopped. The plan is finished, or the next round starts |
@@ -102,6 +103,8 @@ Edit the file, then `melvor2 plan apply FILE` again. Nothing changes before that
 - **The running step goes on** when the new file still has a step with the same name and the same action: its clock is
   kept and its action is not interrupted. Steps before it count as skipped. Otherwise the plan begins at the top.
   Give a `name` to steps that use the same action more than once, so that an edit cannot mix them up.
+- **A paused plan stays paused**, whatever is applied over it, also with `--restart`. Only `melvor2 plan resume` or the
+  Resume button in the game starts it again, so a new file never takes the game back from someone who is playing.
 - `--restart` begins at the top whatever is running. `--paused` applies the file without starting anything.
 
 ## Commands

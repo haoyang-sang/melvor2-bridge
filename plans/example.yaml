@@ -6,10 +6,10 @@ character: Insubordinate        # the game's default character name: put your ow
 goal: Oak logs to level 20, then fish until the day is over
 
 steps:
-  - do: Woodcutting/Oak
+  - do: Woodcutting/OakTree
     for: 2h
     until:
       level: {Woodcutting: 20}
 
-  - do: Fishing/Shrimp
+  - do: Fishing/ShallowPools
     for: 7d                     # a long last step: a finished plan leaves the character idle
