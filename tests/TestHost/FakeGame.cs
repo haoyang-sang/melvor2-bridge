@@ -34,7 +34,7 @@ sealed class FakeGame : IPlanGame
     readonly Dictionary<string, string> _failRun = new();
     readonly List<string> _calls = [];
     string? _running, _safetyStop, _broken, _lost, _held;
-    bool _stunned, _full, _died, _exitOnRun;
+    bool _slayerSwitch, _stunned, _full, _died, _exitOnRun;
 
     public FakeGame()
     {
@@ -72,6 +72,7 @@ sealed class FakeGame : IPlanGame
                 case "died": _died = f.Value.GetBoolean(); break;
                 case "lost": _lost = f.Value.GetString(); break;   // what the death cost
                 case "safetyStop": _safetyStop = f.Value.GetString(); break;
+                case "slayerSwitch": _slayerSwitch = f.Value.GetBoolean(); break;   // the game itself moved on to another enemy
                 case "exitOnRun": _exitOnRun = f.Value.GetBoolean(); break;
                 case "broken": _broken = f.Value.GetString() is { Length: > 0 } how ? how : null; break;   // the game throws when asked what is running
                 case "maxAwayMs": MaxAwayMs = f.Value.GetDouble(); break;
@@ -253,6 +254,13 @@ sealed class FakeGame : IPlanGame
         string? death = _died ? _lost ?? "" : null;
         (_died, _lost) = (false, null);
         return death;
+    }
+
+    public bool TakeSlayerSwitch()
+    {
+        bool moved = _slayerSwitch;
+        _slayerSwitch = false;
+        return moved;
     }
 
     public string? TakeSafetyStop()

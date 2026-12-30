@@ -10,6 +10,7 @@ using GamesByMalcs.Melvor2.Data.Items;
 using GamesByMalcs.Melvor2.Entities.Farming;
 using GamesByMalcs.Melvor2.Entities.Fishing;
 using GamesByMalcs.Melvor2.Entities.Shop;
+using GamesByMalcs.Melvor2.Entities.Slayer;
 using MelvorBridge.Plans;
 using MelvorModLoader;
 
@@ -108,10 +109,15 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             enemy = cb.Action.IsStarted && cb.Enemy.Enemy is { } e ? new { name = $"{e.DisplayName}", hp = cb.Enemy.Health.Current, max = cb.Enemy.Health.Max } : null,
             currencies = Currencies(w),
             bank = new { used = bank.Inventory.StackCount, max = bank.Inventory.MaxStacks },
+            slayer = SlayerInfo(w),
             guard = GuardInfo(),
             plan = runner.Brief(live()),
         };
     }
+
+    /// <summary>The slayer task in hand. autoSlayer: the game goes to the next task's enemy by itself.</summary>
+    static object? SlayerInfo(World w) => w.Find<SlayerEntity>()?.Tasks is { } t && (t.RecentMaster ?? t.SelectedMaster) is { } m
+        ? new { master = m.Data.LocalId, task = m.CurrentTask is { } e ? $"{e.DisplayName}" : null, done = m.TaskProgress, of = m.TaskLength, autoSlayer = m.AutoSlayerEnabled } : null;
 
     object GuardInfo() => new { enabled = guard.MinHpPercent > 0, minHpPercent = guard.MinHpPercent, eat = guard.Eat, lastTrigger = guard.LastTrigger };
 

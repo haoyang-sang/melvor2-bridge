@@ -109,6 +109,7 @@ upkeep:
 | A `do` step cannot start | Skipped, and noted in the log (`if_fails: pause` pauses instead) |
 | A `run` command fails | The plan pauses (`if_fails: skip` goes on) |
 | Another action is started, in the game or with `melvor2 start` | The plan pauses |
+| The game's own Auto Slayer moves the fight to a new enemy after a finished slayer task | The plan goes back to its step's enemy, and notes it in the log |
 | The action stops for another reason: death, safety, a full bank, Stop pressed | The plan pauses and says why |
 | The character is stunned and cannot stop | Tried again until it can; never forced. After 5 minutes the plan pauses |
 | The fight is paused in the game | The plan waits. The step's clock stops until the fight goes on |

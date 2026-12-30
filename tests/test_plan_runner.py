@@ -316,6 +316,36 @@ class OutsideTest(PlanCase):
         self.assertIn("stopped outside the plan", status["why"])
         self.assertEqual(self.calls(), [])
 
+    CHICKEN = {"do": "Combat/Farm/Chicken", "for": "1m"}
+
+    def test_a_fight_moved_by_the_games_auto_slayer_is_taken_back(self):
+        """A finished slayer task makes the game itself go to the next enemy. Nobody clicked, so the plan goes on."""
+        self.started(self.CHICKEN, SHRIMP, safety={"min_health": 0})
+        self.advance(20)
+        self.call("fake", actions={"Combat/Farm/Cow": {"name": "Cow (Farm)", "dangerous": True}}, running="Combat/Farm/Cow", slayerSwitch=True)
+        self.calls()
+        status = self.advance(5)
+        self.assertEqual(status["state"], "running")
+        self.assertEqual(self.calls(), ["start Combat/Farm/Chicken"])
+        self.assertGreater(status["step"]["spentSeconds"], 20)
+        self.assertIn("Cow (Farm)", [e for e in self.call("plan_log") if e["event"] == "taken back"][0]["note"])
+
+    def test_auto_slayer_moving_the_fight_at_the_end_of_a_step_does_not_pause(self):
+        self.started(self.CHICKEN, SHRIMP, safety={"min_health": 0})
+        self.call("fake", stunned=True)
+        self.advance(70)
+        self.call("fake", stunned=False, running="Mining/Copper", slayerSwitch=True)
+        self.calls()
+        self.assertEqual(self.advance(5)["state"], "running")
+        self.assertEqual(self.calls(), ["stop", "start Fishing/Shrimp"])
+
+    def test_a_click_after_an_auto_slayer_task_that_changed_nothing_still_pauses(self):
+        self.started(self.CHICKEN, SHRIMP, safety={"min_health": 0})
+        self.call("fake", slayerSwitch=True)
+        self.advance(5)
+        self.call("fake", running="Mining/Copper")
+        self.assertEqual(self.advance(5)["state"], "paused")
+
     def test_a_moment_without_an_action_is_not_a_stop(self):
         self.started()
         self.call("fake", running="")

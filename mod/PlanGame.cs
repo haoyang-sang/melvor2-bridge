@@ -2,10 +2,12 @@ using System.Text.Json;
 using GamesByMalcs.Melvor2;
 using GamesByMalcs.Melvor2.Components.CombatFood;
 using GamesByMalcs.Melvor2.Components.Experience;
+using GamesByMalcs.Melvor2.Components.SlayerTasks;
 using GamesByMalcs.Melvor2.Data.Items;
 using GamesByMalcs.Melvor2.Entities.Agility;
 using GamesByMalcs.Melvor2.Entities.Bank;
 using GamesByMalcs.Melvor2.Entities.Combat;
+using GamesByMalcs.Melvor2.Entities.Slayer;
 using GamesByMalcs.Melvor2.Entities.Thieving;
 using MelvorBridge.Plans;
 
@@ -27,6 +29,8 @@ public sealed class PlanGame : IPlanGame, IDisposable
     // death that cost nothing, null for no death.
     static readonly object s_nothing = new();
     object? _death;
+    // The slayer master whose task was just finished with Auto Slayer on. The game may then go to the new task's enemy.
+    ActiveSlayerMaster? _slayerMoves;
     readonly Dictionary<string, ExperienceComponent?> _skills = new(StringComparer.OrdinalIgnoreCase);
 
     public PlanGame(Game game, Commands commands, Guard guard)
@@ -49,6 +53,12 @@ public sealed class PlanGame : IPlanGame, IDisposable
         {
             agility.Died += died;
             _unhook.Add(() => agility.Died -= died);
+        }
+        foreach (ActiveSlayerMaster master in _w.Find<SlayerEntity>()?.Tasks.ActiveMasters.Values ?? [])
+        {
+            EventHandler<TaskCompletedEventArgs> completed = (_, _) => { if (master.AutoSlayerEnabled) Volatile.Write(ref _slayerMoves, master); };
+            master.TaskCompleted += completed;
+            _unhook.Add(() => master.TaskCompleted -= completed);
         }
     }
 
@@ -148,6 +158,9 @@ public sealed class PlanGame : IPlanGame, IDisposable
     };
 
     public string? TakeSafetyStop() => _guard.TakeStop();
+
+    public bool TakeSlayerSwitch() => Interlocked.Exchange(ref _slayerMoves, null) is { CurrentTask: { } next }
+        && _w.Combat.Action.IsStarted && ReferenceEquals(_w.Combat.Enemy.Enemy, next);
 
     public bool BankFull => _bank.Inventory.StackCount >= _bank.Inventory.MaxStacks;
 

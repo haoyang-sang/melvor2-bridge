@@ -29,6 +29,7 @@ public sealed class PlanRunner
         public bool InFlight { get; set; }                // a one-off command was begun and is not known to have ended
         public List<StepNote> Notes { get; set; } = [];
         [JsonIgnore] public int Idle;                     // looks in a row with nothing running
+        [JsonIgnore] public bool Moved;                   // the game's Auto Slayer moved the fight while the step was ending
         [JsonIgnore] public DateTime? BusySince;          // since when the game refuses to stop or start
     }
 
@@ -165,6 +166,7 @@ public sealed class PlanRunner
                 // What happened before this step began is not held against it.
                 game.TakeDeath();
                 game.TakeSafetyStop();
+                game.TakeSlayerSwitch();
             }
             else if (start.Kind == OutcomeKind.Busy)
             {
@@ -190,10 +192,20 @@ public sealed class PlanRunner
         if (running)
         {
             _at.Idle = 0;
+            game.TakeSlayerSwitch();   // it led to the step's own enemy again: a click after this is a click
             if (PlanCheck.Reached(step, game) is { } goal) End(step, game, now, $"reached {goal}");
             else if (_at.StepMs >= step.ForMs) End(step, game, now, "time was up");
         }
-        else if (game.RunningName is { } other) Pause(now, $"{other} was started outside the plan.");
+        else if (game.RunningName is { } other)
+        {
+            if (game.TakeSlayerSwitch())
+            {
+                // The game did this and not the player. The next look starts the step's action again.
+                Record(now, "taken back", step, $"Auto Slayer had moved the fight to {other}");
+                _at.Started = false;
+            }
+            else Pause(now, $"{other} was started outside the plan.");
+        }
         else if (++_at.Idle < IdleLooks) { }   // a moment between two runs of an action is not a stop
         else if (game.TakeDeath() is { } lost) Pause(now, lost.Length > 0 ? $"The character died and lost {lost}." : "The character died.");
         else if (game.TakeSafetyStop() is { } stop) Pause(now, $"Safety stopped the action: {stop}.");
@@ -234,7 +246,7 @@ public sealed class PlanRunner
     void End(DoStep step, IPlanGame game, DateTime now, string why, bool skipped = false)
     {
         (_at.Ending, _at.EndSkipped) = (why, skipped);
-        if (game.IsRunning(step.Action))
+        if (game.IsRunning(step.Action) || (_at.Started && game.RunningName != null && (_at.Moved |= game.TakeSlayerSwitch())))
         {
             if (!game.TryStop())
             {
@@ -258,7 +270,7 @@ public sealed class PlanRunner
         Record(now, state, step, note);
         _at.RoundMs += _at.StepMs;
         _at.Step++;
-        (_at.StepMs, _at.Started, _at.Ending, _at.EndSkipped, _at.InFlight, _at.Idle, _at.BusySince) = (0, false, null, false, false, 0, null);
+        (_at.StepMs, _at.Started, _at.Ending, _at.EndSkipped, _at.InFlight, _at.Idle, _at.BusySince, _at.Moved) = (0, false, null, false, false, 0, null, false);
         if (_at.Step < _plan!.Steps.Count) return;
         if (_plan.Repeat != 0 && _at.Round >= _plan.Repeat) Finish(now, null);
         // Without this a plan whose steps all end at once would go round and round several times a second.
@@ -451,7 +463,7 @@ public sealed class PlanRunner
         if (_at.State != "paused") return;
         DateTime now = _utcNow();
         (_at.ByHand, _tendAt) = (false, default);
-        (_at.State, _at.Why, _at.Started, _at.Ending, _at.EndSkipped, _at.Idle, _at.BusySince, _at.Seen) = ("running", null, false, null, false, 0, null, now);
+        (_at.State, _at.Why, _at.Started, _at.Ending, _at.EndSkipped, _at.Idle, _at.BusySince, _at.Moved, _at.Seen) = ("running", null, false, null, false, 0, null, false, now);
         _safetySet = false;
         Record(now, "resumed", _plan!.Steps[_at.Step]);
         Settle(now);

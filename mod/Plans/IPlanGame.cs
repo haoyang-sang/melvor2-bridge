@@ -83,6 +83,8 @@ public interface IPlanGame
     string? TakeDeath();
     /// <summary>Why the low-health protection stopped an action, once, or null.</summary>
     string? TakeSafetyStop();
+    /// <summary>Once after the game itself, and not the player, moved the fight to another enemy: Auto Slayer, after a finished task.</summary>
+    bool TakeSlayerSwitch();
     bool BankFull { get; }
     /// <summary>The most time away from the game that the game itself makes up for.</summary>
     double MaxAwayMs { get; }
