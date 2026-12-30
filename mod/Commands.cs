@@ -1,0 +1,410 @@
+using System.Text.Json;
+using GamesByMalcs.Melvor2;
+using GamesByMalcs.Melvor2.Components.CombatFood;
+using GamesByMalcs.Melvor2.Components.Equipment;
+using GamesByMalcs.Melvor2.Components.ItemBurying;
+using GamesByMalcs.Melvor2.Core.InventoryWalletTransactions;
+using GamesByMalcs.Melvor2.Data.Items;
+using GamesByMalcs.Melvor2.Entities.Farming;
+using GamesByMalcs.Melvor2.Entities.Shop;
+using MelvorModLoader;
+
+namespace MelvorBridge;
+
+/// <summary>Everything a client can ask for. Runs on the game's main thread.</summary>
+public sealed class Commands(Guard guard)
+{
+    sealed class Args(JsonElement json)
+    {
+        bool Get(string key, out JsonElement value)
+        {
+            value = default;
+            return json.ValueKind == JsonValueKind.Object && json.TryGetProperty(key, out value) && value.ValueKind != JsonValueKind.Null;
+        }
+        static CommandException Bad(string key, string want) => new("bad_request", $"'{key}' must be {want}");
+        public string? Text(string key) => !Get(key, out var v) ? null : v.ValueKind == JsonValueKind.String ? v.GetString() : throw Bad(key, "text");
+        public string Need(string key) => Text(key) is { Length: > 0 } s ? s : throw Bad(key, "given");
+        public bool Flag(string key, bool otherwise = false) => !Get(key, out var v) ? otherwise
+            : v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : throw Bad(key, "true or false");
+        public int? Int(string key, int min) => !Get(key, out var v) ? null
+            : v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n) && n >= min ? n : throw Bad(key, $"a whole number of at least {min}");
+        public double Number(string key, double min, double max) => Get(key, out var v) && v.ValueKind == JsonValueKind.Number
+            && v.GetDouble() is var d && d >= min && d <= max ? d : throw Bad(key, $"a number from {min} to {max}");
+        /// <summary>A quantity: a number, or "all".</summary>
+        public int Quantity(int all) => Get("quantity", out var v) && v.ValueKind == JsonValueKind.String && v.GetString() == "all" ? all
+            : Int("quantity", 1) ?? throw Bad("quantity", "a number or \"all\"");
+    }
+
+    static CommandException Refused(string why) => new("refused", why);
+    static CommandException NotFound(string what) => new("not_found", what);
+
+    public object? Execute(string name, JsonElement json)
+    {
+        if (GameAccess.CurrentGame is not { IsSaveLoaded: true } game) throw new CommandException("not_ready", "No character is open. Load one in the game first.");
+        var w = new World(game);
+        var a = new Args(json);
+        return name switch
+        {
+            "status" => Status(w),
+            "skills" => Skills(w),
+            "actions" => Actions(w, a),
+            "bank" => BankList(w, a),
+            "item" => ItemInfo(w, FindItem(w, a.Need("item"))),
+            "shop" => ShopList(w, a),
+            "equipment" => EquipmentList(w),
+            "farm" => FarmInfo(w),
+            "events" => Events(w, a.Int("limit", 1) ?? 20),
+            "start" => Start(w, a.Need("action")),
+            "stop" => Stop(w),
+            "eat" => EatOnce(w),
+            "select_food" => SelectFood(w, a),
+            "sell" => Sell(w, a),
+            "bury" => Bury(w, a),
+            "open" => Open(w, a),
+            "buy" => Buy(w, a),
+            "equip" => Equip(w, a),
+            "unequip" => Unequip(w, a),
+            "loadout" => Loadout(w, a.Need("id")),
+            "prayer" => Prayer(w, a.Need("id")),
+            "spell" => Spell(w, a.Need("id")),
+            "farm_do" => FarmDo(w, a),
+            "guard" => SetGuard(a),
+            _ => throw NotFound($"Unknown command '{name}'"),
+        };
+    }
+
+    // ---- reading ----
+
+    object Status(World w)
+    {
+        var cb = w.Combat; var hp = cb.Player.Health; var bank = w.Bank; var action = w.ActiveComponent;
+        var timer = action?.ActionTimer;
+        return new
+        {
+            character = w.Game.CharacterName,
+            action = action == null ? null : new
+            {
+                skill = $"{action.Entity.DisplayName}", name = action.CurrentDescription?.DisplayName.ToString(),
+                id = w.Actions().FirstOrDefault(x => ReferenceEquals(x.Component, action) && x.Running)?.Id,
+                dangerous = w.ActionIsDangerous,
+                progress = timer is { IsRunning: true } ? timer.Progress : (double?)null, intervalMs = timer is { IsRunning: true } ? timer.WaitTime : (double?)null,
+            },
+            hp = new { current = hp.Current, max = hp.Max, percent = hp.Max > 0 ? Math.Round(100.0 * hp.Current / hp.Max, 1) : 0 },
+            food = Foods(w).Select(f => new { usedFor = $"{f.DisplayName}", item = f.Food.SelectedFood?.Item.Id, quantity = f.Food.SelectedFood is { } s ? f.Food.Inventory.GetQuantity(s.Item) : 0 }),
+            enemy = cb.Action.IsStarted && cb.Enemy.Enemy is { } e ? new { name = $"{e.DisplayName}", hp = cb.Enemy.Health.Current, max = cb.Enemy.Health.Max } : null,
+            currencies = Currencies(w),
+            bank = new { used = bank.Inventory.StackCount, max = bank.Inventory.MaxStacks },
+            guard = GuardInfo(),
+        };
+    }
+
+    object GuardInfo() => new { enabled = guard.MinHpPercent > 0, minHpPercent = guard.MinHpPercent, eat = guard.Eat, lastTrigger = guard.LastTrigger };
+
+    static object Currencies(World w) => w.Bank.Wallet.Stacks.Where(s => s.Value.Quantity > 0).ToDictionary(s => s.Key.Id, s => s.Value.Quantity);
+
+    static object Skills(World w) => w.Game.LeveledEntities.Select(e => new
+    {
+        skill = $"{e.DisplayName}", level = e.Experience.Level, cap = e.Experience.LevelCap, xp = Math.Floor(e.Experience.Xp), xpToNext = Math.Ceiling(e.Experience.XpToNextLevel),
+    });
+
+    static object Describe(World w, GameAction x) => new
+    {
+        id = x.Id, name = x.Name, unlocked = x.Unlocked(), running = x.Running,
+        costs = x.Costs == null ? null : new
+        {
+            items = x.Costs.Items.Select(i => new { id = i.Item.Id, quantity = i.Quantity, have = w.Bank.Inventory.GetQuantity(i.Item) }),
+            currencies = x.Costs.Currencies.Select(c => new { id = c.Currency.Id, quantity = c.Quantity }),
+        },
+        products = x.Products.Select(i => new { id = i.Item.Id, quantity = i.Quantity }), details = x.Details,
+    };
+
+    static object Actions(World w, Args a)
+    {
+        string? skill = a.Text("skill"), search = a.Text("search"); bool locked = a.Flag("includeLocked");
+        return w.Actions().Where(x => (skill == null || x.Skill.Equals(skill, StringComparison.OrdinalIgnoreCase))
+            && (search == null || x.Name.Contains(search, StringComparison.OrdinalIgnoreCase)) && (locked || x.Unlocked())).Select(x => Describe(w, x)).ToList();
+    }
+
+    static long Price(World w, Item item)
+    {
+        var stats = w.Bank.ItemSales.GetItemStats(item);
+        try { return stats.PricePerItem.Value; }
+        finally { stats.Destroy(); }
+    }
+
+    static object BankList(World w, Args a)
+    {
+        string? search = a.Text("search");
+        return w.Bank.Inventory.Stacks.Where(s => !s.IsPlaceholder && s.Quantity > 0 && (search == null || $"{s.Item.DisplayName}".Contains(search, StringComparison.OrdinalIgnoreCase)))
+            .Select(s => new { id = s.Item.Id, name = $"{s.Item.DisplayName}", quantity = s.Quantity, sellsForEach = Price(w, s.Item), locked = s.IsLocked, kinds = Kinds(s.Item) }).ToList();
+    }
+
+    static List<string> Kinds(Item item)
+    {
+        var kinds = new List<string>();
+        if (item.Capabilities.TryGet<FoodCapability>(out _)) kinds.Add("food");
+        if (item.Capabilities.TryGet<EquipmentCapability>(out _)) kinds.Add("equipment");
+        if (item.Capabilities.TryGet<BuryCapability>(out _)) kinds.Add("buryable");
+        if (item.Capabilities.TryGet<OpenableCapability>(out _)) kinds.Add("openable");
+        return kinds;
+    }
+
+    static object ItemInfo(World w, Item item) => new
+    {
+        id = item.Id, name = $"{item.DisplayName}", description = item.Description?.ToString(), have = w.Bank.Inventory.GetQuantity(item),
+        sellsForEach = Price(w, item), currency = item.SellsFor.Currency.Id, kinds = Kinds(item),
+        baseHealing = item.Capabilities.TryGet<FoodCapability>(out var f) ? f.BaseHealing : (int?)null,
+        madeBy = w.Actions().Where(x => x.Products.Any(p => p.Item == item)).Select(x => x.Id).ToList(),
+        usedBy = w.Actions().Where(x => x.Costs?.Items.Any(p => p.Item == item) == true).Select(x => x.Id).ToList(),
+    };
+
+    static object ShopList(World w, Args a)
+    {
+        var shop = w.Entity<ShopEntity>().Shop; string? search = a.Text("search"); bool locked = a.Flag("includeLocked");
+        return shop.Purchases.Where(p => !shop.IsPurchased(p) && (locked || (p.Requirements.AreMet && p.DisplayRequirements.AreMet))
+                && (search == null || $"{p.DisplayName}".Contains(search, StringComparison.OrdinalIgnoreCase)))
+            .Select(p => new
+            {
+                id = p.Id, name = $"{p.DisplayName}", description = p.Description?.ToString(), category = $"{p.Category.DisplayName}",
+                unlocked = p.Requirements.AreMet && p.DisplayRequirements.AreMet, bought = shop.GetUpgradesPurchased(p), limit = p.DefaultBuyLimit,
+                costs = new { items = p.Costs.Items.Select(i => new { id = i.Item.Id, quantity = i.Quantity }), currencies = p.Costs.Currencies.Select(c => new { id = c.Currency.Id, quantity = c.Quantity }) },
+                gives = p.Provides.Items.Select(i => new { id = i.Item.Id, quantity = i.Quantity }),
+            }).ToList();
+    }
+
+    static object EquipmentList(World w)
+    {
+        var cb = w.Combat;
+        return new
+        {
+            slots = cb.Equipment.Config.EquipmentSlots.Select(s => cb.Equipment.TryGetActiveSlot(s, out var x) && x.IsOccupied
+                ? new { slot = s.LocalId, item = (string?)x.Equipped!.Item.Id, quantity = x.Quantity } : new { slot = s.LocalId, item = (string?)null, quantity = 0 }),
+            loadouts = cb.Loadouts.ActiveLoadouts.Values.Select(l => new { id = l.Data.LocalId, name = $"{l.Name}", unlocked = l.IsUnlocked, current = ReferenceEquals(l, cb.Loadouts.CurrentLoadout) }),
+            prayers = cb.Prayer.ActivePrayers.Values.Where(p => p.UnlockRequirements.AreMet).Select(p => new { id = p.Data.LocalId, name = $"{p.DisplayName}", on = cb.Prayer.IsPrayerSelected(p.Data) }),
+            spells = cb.MagicSpells.ActiveSpells.Values.Where(s => s.IsAvailable).Select(s => new { id = s.Data.LocalId, name = $"{s.Data.DisplayName}", on = s.IsSelected }),
+        };
+    }
+
+    static object Events(World w, int limit) => w.Game.EventLog.Entries.OrderByDescending(e => e.EventTime).Take(Math.Min(limit, 200))
+        .Select(e => new { time = e.EventTime, kind = $"{e.Category}", title = e.EventTitle, text = e.GetPlainDescription() }).ToList();
+
+    // ---- finding ----
+
+    static Item FindItem(World w, string text)
+    {
+        if (w.Game.Data.TryGetObject<Item>(text, out var exact)) return exact;
+        var all = w.Game.Data.GetDataRegistryOutput<Item>().GetAllObjects();
+        var hits = all.Where(i => i.LocalId.Equals(text, StringComparison.OrdinalIgnoreCase) || $"{i.DisplayName}".Equals(text, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (hits.Count == 1) return hits[0];
+        var near = (hits.Count > 1 ? hits : all.Where(i => $"{i.DisplayName}".Contains(text, StringComparison.OrdinalIgnoreCase))).Select(i => i.Id).Take(8).ToList();
+        throw NotFound($"No single item is called '{text}'." + (near.Count > 0 ? " Did you mean: " + string.Join(", ", near) : ""));
+    }
+
+    /// <summary>The bank stack a command wants to use up. A stack the player locked is never touched.</summary>
+    static int Spendable(World w, Item item)
+    {
+        var stack = w.Bank.Inventory.Stacks.FirstOrDefault(s => s.Item == item && !s.IsPlaceholder);
+        if (stack == null || stack.Quantity <= 0) throw Refused($"There is no {item.DisplayName} in the bank");
+        if (stack.IsLocked) throw Refused($"{item.DisplayName} is locked in the bank");
+        return stack.Quantity;
+    }
+
+    static int Amount(Args a, int have, Item item)
+    {
+        int n = a.Quantity(have);
+        return n <= have ? n : throw Refused($"Only {have} {item.DisplayName} in the bank");
+    }
+
+    // ---- acting ----
+
+    static void StopCurrent(World w)
+    {
+        // Not forced: a forced stop would skip a thieving stun, which the game's own Stop button cannot do.
+        if (!w.Game.ActionManager.TryStopActive()) throw new RetryException($"{w.RunningName} cannot be stopped right now (stunned?)");
+    }
+
+    static object Start(World w, string id)
+    {
+        var x = w.Actions().FirstOrDefault(t => t.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown action '{id}'. List them with 'actions'.");
+        if (x.Running) return new { started = x.Id, alreadyRunning = true };
+        if (!x.Unlocked()) throw Refused($"{x.Name} is locked");
+        string? missing = x.Costs?.Items.FirstOrDefault(i => w.Bank.Inventory.GetQuantity(i.Item) < i.Quantity)?.Item.DisplayName.ToString();
+        if (missing != null) throw Refused($"Not enough {missing} for {x.Name}");
+        // Selecting the running target again means "stop" in several skills, so always start from a standstill.
+        StopCurrent(w);
+        x.Select();
+        if (!x.Component.IsStarted) x.Component.TryStart();
+        if (!x.Running) throw Refused($"The game did not start {x.Name}. Nothing is running now.");
+        return new { started = x.Id, alreadyRunning = false };
+    }
+
+    static object Stop(World w)
+    {
+        string? was = w.RunningName;
+        StopCurrent(w);
+        return new { stopped = was };
+    }
+
+    static IEnumerable<IFoodEntity> Foods(World w) => w.Game.Entities.GetAllObjects().OfType<IFoodEntity>();
+
+    static object EatOnce(World w)
+    {
+        var food = w.ActiveFood ?? w.Combat.Food; var hp = w.Combat.Player.Health; int before = hp.Current;
+        if (food.SelectedFood == null) throw Refused("No food is selected");
+        if (hp.IsFull) throw Refused("Health is already full");
+        food.ManualEat();
+        return hp.Current > before ? new { healed = hp.Current - before, hp = hp.Current } : throw Refused("Nothing was eaten (out of food?)");
+    }
+
+    static object SelectFood(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item"));
+        if (!item.Capabilities.TryGet<FoodCapability>(out _)) throw Refused($"{item.DisplayName} is not food");
+        if (w.Bank.Inventory.GetQuantity(item) <= 0) throw Refused($"There is no {item.DisplayName} in the bank");
+        string? only = a.Text("for");
+        var foods = Foods(w).Where(f => only == null || $"{f.DisplayName}".Equals(only, StringComparison.OrdinalIgnoreCase) || f.LocalId.Equals(only, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (foods.Count == 0) throw NotFound($"'{only}' does not use food. Use one of: " + string.Join(", ", Foods(w).Select(f => f.LocalId)));
+        foreach (var f in foods) if (f.Food.SelectedFood?.Item != item) f.Food.SelectFood(item);
+        return new { food = item.Id, selectedFor = foods.Select(f => f.LocalId) };
+    }
+
+    static object Sell(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item")); int n = Amount(a, Spendable(w, item), item); long each = Price(w, item);
+        if (!a.Flag("dryRun"))
+        {
+            var stats = w.Bank.ItemSales.GetItemStats(item);
+            try { w.Bank.ItemSales.SellItem(item, stats, n); }
+            finally { stats.Destroy(); }
+        }
+        return new { item = item.Id, quantity = n, total = each * n, currency = item.SellsFor.Currency.Id, dryRun = a.Flag("dryRun"), left = w.Bank.Inventory.GetQuantity(item) };
+    }
+
+    static object Bury(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item"));
+        if (!item.Capabilities.TryGet<BuryCapability>(out _)) throw Refused($"{item.DisplayName} cannot be buried");
+        int n = Amount(a, Spendable(w, item), item);
+        var stats = w.Bank.ItemBurying.GetItemStats(item);
+        try { w.Bank.ItemBurying.BuryItem(item, stats, n); }
+        finally { stats.Destroy(); }
+        return new { buried = item.Id, quantity = n, left = w.Bank.Inventory.GetQuantity(item) };
+    }
+
+    static object Open(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item"));
+        if (!item.Capabilities.TryGet<OpenableCapability>(out _)) throw Refused($"{item.DisplayName} cannot be opened");
+        int have = Spendable(w, item), n = Math.Min(Amount(a, have, item), 10_000);
+        w.Bank.ItemOpening.OpenItem(item, n);
+        int left = w.Bank.Inventory.GetQuantity(item);
+        return left < have ? new { opened = item.Id, quantity = have - left, left } : throw Refused("Nothing was opened (requirements not met or bank full)");
+    }
+
+    static object Buy(World w, Args a)
+    {
+        var shop = w.Entity<ShopEntity>().Shop; string id = a.Need("id"); int n = a.Int("quantity", 1) ?? 1;
+        var p = shop.Purchases.FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase) || x.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown purchase '{id}'. List them with 'shop'.");
+        if (shop.IsPurchased(p)) throw Refused($"{p.DisplayName} is already bought");
+        if (!p.Requirements.AreMet || !p.DisplayRequirements.AreMet) throw Refused($"{p.DisplayName} is locked");
+        n = shop.CapPurchaseQuantity(p, n);
+        // The game multiplies without an overflow check; refuse before it can.
+        if (p.Costs.Items.Concat(p.Provides.Items).Any(i => (long)i.Quantity * n > int.MaxValue) || p.Costs.Currencies.Any(c => (decimal)c.Quantity * n > long.MaxValue)) throw Refused("Quantity is too large");
+        var cost = p.Costs.Currencies.Select(c => new { id = c.Currency.Id, quantity = c.Quantity * n }).ToList();
+        if (a.Flag("dryRun")) return new { purchase = p.Id, quantity = n, cost, dryRun = true };
+        var result = shop.ProcessPurchase(p, n);
+        return result == InventoryWalletTransactionResult.Success ? new { purchase = p.Id, quantity = n, cost, dryRun = false } : throw Refused($"The shop refused: {result}");
+    }
+
+    static object Equip(World w, Args a)
+    {
+        var item = FindItem(w, a.Need("item")); var worn = w.Combat.Equipment;
+        if (!item.Capabilities.TryGet<EquipmentCapability>(out var cap)) throw Refused($"{item.DisplayName} is not equipment");
+        int have = Spendable(w, item), n = cap.CanEquipQuantity ? a.Int("quantity", 1) ?? have : 1;
+        if (n > have) throw Refused($"Only {have} {item.DisplayName} in the bank");
+        var slots = worn.GetAvailableSlotsForItem(item); string? want = a.Text("slot");
+        var slot = slots.FirstOrDefault(s => want == null || s.Slot.Slot.LocalId.Equals(want, StringComparison.OrdinalIgnoreCase)) ?? throw Refused($"{item.DisplayName} cannot be worn there (requirements or slot)");
+        (w.Bank.ItemEquipping ?? throw Refused("Equipment is not available")).EquipItem(item, n, slot.Slot.Slot);
+        return w.Bank.Inventory.GetQuantity(item) < have ? new { equipped = item.Id, slot = slot.Slot.Slot.LocalId, quantity = n } : throw Refused($"The game did not equip {item.DisplayName}");
+    }
+
+    static object Unequip(World w, Args a)
+    {
+        string name = a.Need("slot"); var eq = w.Combat.Equipment;
+        var slot = eq.Config.EquipmentSlots.FirstOrDefault(s => s.LocalId.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown slot '{name}'");
+        if (!eq.TryGetActiveSlot(slot, out var active) || !active.IsOccupied) throw Refused("That slot is empty");
+        string item = active.Equipped!.Item.Id;
+        w.Combat.ItemEquipping.UnequipSlot(slot);
+        return !active.IsOccupied ? new { unequipped = item } : throw Refused("The game did not take it off (bank full?)");
+    }
+
+    static object Loadout(World w, string id)
+    {
+        var l = w.Combat.Loadouts.ActiveLoadouts.Values.FirstOrDefault(x => x.Data.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown loadout '{id}'");
+        if (!l.IsUnlocked) throw Refused("That loadout is locked");
+        w.Combat.Loadouts.SwapToLoadout(l.Data);
+        return new { loadout = l.Data.LocalId };
+    }
+
+    static object Prayer(World w, string id)
+    {
+        var p = w.Combat.Prayer.ActivePrayers.Values.FirstOrDefault(x => x.Data.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown prayer '{id}'");
+        if (!p.UnlockRequirements.AreMet) throw Refused("That prayer is locked");
+        w.Combat.Prayer.TogglePrayer(p.Data);
+        return new { prayer = p.Data.LocalId, on = w.Combat.Prayer.IsPrayerSelected(p.Data) };
+    }
+
+    static object Spell(World w, string id)
+    {
+        var s = w.Combat.MagicSpells.ActiveSpells.Values.FirstOrDefault(x => x.Data.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown spell '{id}'");
+        if (!s.IsAvailable) throw Refused("That spell is not available");
+        w.Combat.MagicSpells.SelectSpell(s.Data);
+        return new { spell = s.Data.LocalId };
+    }
+
+    static object FarmInfo(World w)
+    {
+        var farm = w.Entity<FarmingEntity>().Passive;
+        return farm.ActiveCategories.Values.Select(c => new
+        {
+            category = $"{c.Data.DisplayName}",
+            plots = c.Plots.Select(p => new { id = p.Plot.LocalId, owned = p.IsPurchased, canBuy = p.State.CanPurchase, planted = p.PlantedRecipe?.DisplayName.ToString(), ready = p.CanHarvest, canPlant = p.CanPlant, watered = p.IsWatered, canWater = p.CanWater, canCompost = p.CanCompost }),
+            recipes = c.Recipes.Select(r => new { id = r.LocalId, name = $"{r.DisplayName}", product = r.Product.Item.Id }),
+        }).ToList();
+    }
+
+    static object FarmDo(World w, Args a)
+    {
+        var farm = w.Entity<FarmingEntity>().Passive; string what = a.Need("do"), plot = a.Need("plot");
+        var plots = farm.ActivePlots.Values.Where(p => plot == "all" || p.Plot.LocalId.Equals(plot, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (plots.Count == 0) throw NotFound($"Unknown plot '{plot}'");
+        if (what == "buy" && plot == "all") throw new CommandException("bad_request", "Buy one plot at a time");
+        var recipe = what != "plant" ? null : farm.ActiveCategories.Values.SelectMany(c => c.Recipes).FirstOrDefault(r => r.LocalId.Equals(a.Need("recipe"), StringComparison.OrdinalIgnoreCase)) ?? throw NotFound("Unknown recipe");
+        var done = new List<string>();
+        foreach (var p in plots)
+        {
+            bool did = false;
+            switch (what)
+            {
+                case "harvest": if (did = p.IsPurchased && p.CanHarvest) p.Harvest(); break;
+                case "water": if (did = p.IsPurchased && p.CanWater) p.Water(); break;
+                case "compost": if (did = p.IsPurchased && p.CanCompost) p.Compost(); break;
+                case "buy": if (did = !p.IsPurchased && p.State.CanPurchase) p.Purchase(); break;
+                case "plant":
+                    if (!p.IsPurchased || !p.CanPlant || !farm.ActiveCategories.Values.Any(c => c.Plots.Contains(p) && c.Recipes.Contains(recipe!))) break;
+                    p.SelectRecipe(recipe!);
+                    if (did = p.CanPlantSelectedRecipe()) p.Plant();
+                    break;
+                default: throw new CommandException("bad_request", "'do' must be harvest, water, compost, plant or buy");
+            }
+            if (did) done.Add(p.Plot.LocalId);
+        }
+        return done.Count > 0 ? new { done = what, plots = done } : throw Refused($"Nothing to {what}");
+    }
+
+    object SetGuard(Args a)
+    {
+        guard.Set(a.Number("minHpPercent", 0, 95), a.Flag("eat", true));
+        return GuardInfo();
+    }
+}

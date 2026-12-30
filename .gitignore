@@ -1,0 +1,12 @@
+bin/
+obj/
+__pycache__/
+*.pyc
+*.dll
+*.sav
+*.bak
+*.log
+connection.json
+.venv/
+dist/
+*.egg-info/
