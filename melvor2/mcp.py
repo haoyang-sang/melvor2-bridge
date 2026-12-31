@@ -37,7 +37,8 @@ steps:
     with: {item: Oak Logs, quantity: all}
 
 A plan with Combat, Thieving or Agility steps also needs safety: {min_health: 50}. Farms and \
-animals are looked after beside the steps with upkeep: {farm: true, ranch: true}; docs/plan-format.md has its settings. A finished plan leaves the \
+animals are looked after, and upgrades bought, beside the steps with upkeep: {farm: true, ranch: true, \
+upgrades: {buy: [SteelReel, Tree1]}}; docs/plan-format.md has its settings. A finished plan leaves the \
 character idle, so end with a long step or use repeat: forever. plan_check lists everything that is wrong."""
 
 

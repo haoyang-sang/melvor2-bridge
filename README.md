@@ -81,6 +81,8 @@ to keep single commands for exceptions.
   default; a plan with `safety` switches it on.
 - **Farm and ranch:** a plan with `upkeep` harvests, replants and waters by itself, and pets animals, repairs pens and
   replaces animals that die, whatever the character is doing.
+- **Upgrades:** the same `upkeep` buys a list of shop upgrades and farm plots, each as soon as it is unlocked and
+  affordable, and saves its gold for the first of the list.
 - **Plans never run during the offline calculation.** After time away the game first adds the missed progress; the plan
   goes on a few seconds later.
 - **One error does not stop the bridge.** An error in the game's code pauses the plan and is written to the loader's log.

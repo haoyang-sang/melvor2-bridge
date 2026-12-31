@@ -14,6 +14,8 @@ sealed class FakeGame : IPlanGame
     }
 
     const string Bins = "Compost Bins";
+    sealed class Purchase { public long Gold; public bool Unlocked = true, Owned, Once = true; public string? Missing; }
+    readonly Dictionary<string, Purchase> _purchases = new(StringComparer.OrdinalIgnoreCase);
     sealed class Plot { public string Category = "Allotments", State = "empty"; public string? Crop, Compost; public bool Watered; public double? MinutesLeft; }
     sealed class Pen { public Dictionary<string, int> Animals = new(); public List<string> Takes = []; public int Room, WantPets; public double Maintenance = 1; }
 
@@ -83,6 +85,21 @@ sealed class FakeGame : IPlanGame
                 case "quests": foreach (var x in f.Value.EnumerateObject()) _quests[x.Name] = x.Value.GetBoolean(); break;
                 case "gold": Gold = f.Value.GetInt64(); break;
                 case "brokenFarm": _brokenFarm = f.Value.GetString(); break;   // the game throws when asked for its plots
+                case "purchases":
+                    foreach (var x in f.Value.EnumerateObject())
+                    {
+                        if (!_purchases.TryGetValue(x.Name, out Purchase? sold)) sold = _purchases[x.Name] = new();
+                        foreach (var p in x.Value.EnumerateObject())
+                            switch (p.Name)
+                            {
+                                case "gold": sold.Gold = p.Value.GetInt64(); break;
+                                case "unlocked": sold.Unlocked = p.Value.GetBoolean(); break;
+                                case "once": sold.Once = p.Value.GetBoolean(); break;
+                                case "missing": sold.Missing = p.Value.GetString(); break;
+                                default: throw new CommandException("bad_request", $"fake purchase: unknown field '{p.Name}'");
+                            }
+                    }
+                    break;
                 case "crops": foreach (var x in f.Value.EnumerateObject()) _crops[x.Name] = (_crops[x.Name].Category, x.Value.GetProperty("unlocked").GetBoolean()); break;
                 case "plots":
                     foreach (var x in f.Value.EnumerateObject())
@@ -230,6 +247,8 @@ sealed class FakeGame : IPlanGame
 
     public long Gold { get; private set; }
 
+    public PurchaseFacts? FindPurchase(string id) => _purchases.TryGetValue(id, out Purchase? p) ? new(id, id, p.Owned, p.Unlocked, p.Gold, p.Missing, p.Once) : null;
+
     public Outcome Tend(string what, string place, string? with)
     {
         _calls.Add($"{what} {place}" + (with == null ? "" : " " + with));
@@ -240,6 +259,7 @@ sealed class FakeGame : IPlanGame
             case "compost": _plots[place].Compost = with; _items[with!]--; break;
             case "plant": (_plots[place].State, _plots[place].Crop) = ("growing", with); _items[with + " Seed"]--; break;
             case "water": _plots[place].Watered = true; break;
+            case "buy": (_purchases[place].Owned, Gold) = (true, Gold - _purchases[place].Gold); break;
             case "pet": _pens[place].WantPets = 0; break;
             case "repair": _pens[place].Maintenance = 1; break;
             case "add":

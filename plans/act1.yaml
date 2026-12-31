@@ -18,32 +18,30 @@ upkeep:
     animals: {Sheep: 2}
     keep_gold: 1000
 steps:
-  # Seeds in the bank first: the survey finds of the hunt, and nests from the trees.
-  - {run: open, with: {item: Small Survey Findings, quantity: all}, name: open the survey findings, if_fails: skip}
-  - {run: open, with: {item: Bird Nest, quantity: all}, name: open the bird nests, if_fails: skip}
-
-  # Both herb plots stand empty for want of Penril seeds: 2 to a bed, 47 XP in 2 hours. That is 16 hours to Farming 15
-  # without them and 10 with them. Greentails drop Penril and Sourweed seeds, 1 in 5 catches each.
-  - do: Hunting/GreentailBird
-    name: greentails, the traps in the bank
-    for: 1h
-  # 200 more traps: 1 Oak Log, 3 String (1 Flax) and 4 Feathers each.
-  - do: Woodcutting/FlaxBush
-    for: 20m
-    until: {have: {Flax: 200}}
-  - do: Crafting/String
-    for: 20m
-    until: {have: {String: 600}}
+  # Upgrades first. Fishing earns the gold, so what makes it faster pays back: the Oak Pole doubles 1 catch in 50, the
+  # Steel Reel takes a second off the longest wait. The cooking station means fewer burnt cakes in quest 7. Together
+  # 22,000 gold; the fish in the bank are worth 123,000, so the 100,000 for the tree plot stay.
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: sell the salmon so far, if_fails: skip}
+  - {run: sell, with: {item: Raw Trout, quantity: all}, name: sell the trout so far, if_fails: skip}
+  - {run: sell, with: {item: Raw Pike, quantity: all}, name: sell the pike so far, if_fails: skip}
+  - {run: sell, with: {item: Raw Perch, quantity: all}, name: sell the perch so far, if_fails: skip}
   - do: Woodcutting/OakTree
-    name: oak for traps
-    for: 20m
-    until: {have: {Oak Log: 200}}
-  - do: Crafting/BasicSmallBirdCatcher
-    for: 15m
-    until: {have: {Basic Small Bird Catcher: 200}}
-  - do: Hunting/GreentailBird
-    name: greentails, 200 traps
-    for: 3h
+    name: oak for the fishing pole
+    for: 10m
+    until: {have: {Oak Log: 35}}
+  - {run: buy, with: {id: OakFishingPole}, name: buy the oak fishing pole, if_fails: skip}
+  - do: Mining/IronOre
+    name: iron ore for steel
+    for: 10m
+    until: {have: {Iron Ore: 15}}
+  - do: Smithing/SteelBar
+    for: 10m
+    until: {have: {Steel Bar: 40}}
+  - {run: buy, with: {id: SteelReel}, name: buy the steel reel, if_fails: skip}
+  - do: Smithing/CopperBar
+    for: 10m
+    until: {have: {Copper Bar: 25}}
+  - {run: buy, with: {id: CopperCookstation}, name: buy the copper cooking station, if_fails: skip}
 
   # Then fish until Farming 15, for the 100,000 gold a tree plot costs. Rapid Runs (Fishing 39) pays about 13,900 an
   # hour, Pier Walk 10,900.

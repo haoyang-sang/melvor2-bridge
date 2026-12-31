@@ -146,7 +146,12 @@ public sealed class PlanGame : IPlanGame, IDisposable
     public AnimalFacts? FindAnimal(string animal) => Husbandry.FindAnimal(_w, animal);
     public IReadOnlyList<PenFacts> Pens => Husbandry.PenFacts(_w);
     public long Gold => Husbandry.Gold(_w);
-    public Outcome Tend(string what, string place, string? with) => Try(() => Husbandry.Tend(_w, what, place, with));
+    public PurchaseFacts? FindPurchase(string id) => Commands.PurchaseFacts(_w, id);
+    public Outcome Tend(string what, string place, string? with) => Try(() =>
+    {
+        if (what == "buy") Commands.BuyOnce(_w, place);
+        else Husbandry.Tend(_w, what, place, with);
+    });
 
     public void SetSafety(double minHealthPercent) => _guard.Set(minHealthPercent, eat: true);
 

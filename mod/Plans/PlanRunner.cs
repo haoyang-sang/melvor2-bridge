@@ -548,10 +548,11 @@ public sealed class PlanRunner
             ["upkeep"] = plan.Upkeep == null ? null : new
             {
                 state = _at.ByHand ? "paused" : state == "waiting" ? "waiting" : "running",
-                looksAfter = new[] { plan.Upkeep.Farm == null ? null : "farm", plan.Upkeep.Ranch == null ? null : "ranch" }.OfType<string>().ToList(),
+                looksAfter = new[] { plan.Upkeep.Farm == null ? null : "farm", plan.Upkeep.Ranch == null ? null : "ranch", plan.Upkeep.Upgrades == null ? null : "upgrades" }.OfType<string>().ToList(),
                 last = _tended is { } tended ? new { time = tended.At, what = tended.What } : null,
                 needs = _needs,
                 compost = Caretaker.Compost(plan.Upkeep, game),
+                upgrades = Caretaker.Upgrades(plan.Upkeep, game),
             },
         };
     }

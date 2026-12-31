@@ -289,6 +289,33 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
     static ShopPurchase FindPurchase(World w, string id) => w.Entity<ShopEntity>().Shop.Purchases
         .FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase) || x.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw NotFound($"Unknown purchase '{id}'. List them with 'shop'.");
 
+    static ActiveFarmingPlot? Plot(World w, string id) => w.Entity<FarmingEntity>().Passive.ActivePlots.Values.FirstOrDefault(p => p.Plot.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The game sells a plot to whoever has the gold: that its level is reached is for the caller to check.</summary>
+    internal static bool CanBuyPlot(ActiveFarmingPlot p) => !p.IsPurchased && p.State.CanPurchase && World.Met(p.Plot.Requirements) && World.Met(p.Plot.DisplayRequirements);
+
+    /// <summary>An upgrade in the shop or a farm plot, by id, for a plan's upkeep. Null when there is no such thing.</summary>
+    internal static PurchaseFacts? PurchaseFacts(World w, string id)
+    {
+        if (Plot(w, id) is { } plot) return new(plot.Plot.LocalId, $"{plot.Plot.DisplayName}", plot.IsPurchased, plot.IsPurchased || CanBuyPlot(plot), Husbandry.GoldIn(plot.Plot.Costs), w.ShortBesidesGold(plot.Plot.Costs), true);
+        var shop = w.Entity<ShopEntity>().Shop;
+        ShopPurchase p;
+        try { p = FindPurchase(w, id); }
+        catch (CommandException) { return null; }
+        return new(p.LocalId, $"{p.DisplayName}", shop.IsPurchased(p), p.Requirements.AreMet && p.DisplayRequirements.AreMet, Husbandry.GoldIn(p.Costs), w.ShortBesidesGold(p.Costs), p.DefaultBuyLimit > 0);
+    }
+
+    internal static void BuyOnce(World w, string id)
+    {
+        if (Plot(w, id) is { } plot)
+        {
+            if (!CanBuyPlot(plot)) throw Refused($"{plot.Plot.DisplayName} is locked or yours already");
+            plot.Purchase();
+            if (!plot.IsPurchased) throw Refused($"The game did not sell {plot.Plot.DisplayName}");
+        }
+        else Buy(w, new Args(JsonSerializer.SerializeToElement(new { id, quantity = 1 })));
+    }
+
     static readonly string[] s_farmWork = ["harvest", "water", "compost", "plant", "buy"];
 
     /// <summary>
@@ -518,7 +545,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
         return farm.ActiveCategories.Values.Select(c => new
         {
             category = $"{c.Data.DisplayName}",
-            plots = c.Plots.Select(p => new { id = p.Plot.LocalId, owned = p.IsPurchased, canBuy = p.State.CanPurchase, planted = p.PlantedRecipe?.DisplayName.ToString(), ready = p.CanHarvest, readyInMinutes = Husbandry.MinutesLeft(p), canPlant = p.CanPlant, compost = Husbandry.CompostOn(p), watered = p.IsWatered, canWater = p.CanWater, canCompost = p.CanCompost }),
+            plots = c.Plots.Select(p => new { id = p.Plot.LocalId, owned = p.IsPurchased, canBuy = CanBuyPlot(p), planted = p.PlantedRecipe?.DisplayName.ToString(), ready = p.CanHarvest, readyInMinutes = Husbandry.MinutesLeft(p), canPlant = p.CanPlant, compost = Husbandry.CompostOn(p), watered = p.IsWatered, canWater = p.CanWater, canCompost = p.CanCompost }),
             recipes = c.Recipes.Select(r => new { id = r.LocalId, name = $"{r.DisplayName}", product = r.Product.Item.Id }),
         }).ToList();
     }
@@ -539,7 +566,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
                 case "harvest": if (did = p.IsPurchased && p.CanHarvest) p.Harvest(); break;
                 case "water": if (did = p.IsPurchased && p.CanWater) p.Water(); break;
                 case "compost": if (did = p.IsPurchased && p.CanCompost) p.Compost(); break;
-                case "buy": if (did = !p.IsPurchased && p.State.CanPurchase) p.Purchase(); break;
+                case "buy": if (CanBuyPlot(p)) { p.Purchase(); did = p.IsPurchased; } break;
                 case "plant":
                     if (!p.IsPurchased || !p.CanPlant || !farm.ActiveCategories.Values.Any(c => c.Plots.Contains(p) && c.Recipes.Contains(recipe!))) break;
                     p.SelectRecipe(recipe!);

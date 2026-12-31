@@ -28,6 +28,12 @@ public sealed record PlotFacts(string Id, string Category, string? Crop, bool Ri
 /// <summary>An animal to buy. Missing: the first item, not gold, the bank is short of for one.</summary>
 public sealed record AnimalFacts(string Id, string Name, bool Unlocked, long Gold, string? Missing);
 
+/// <summary>
+/// Something bought once and for good: an upgrade in the shop, or a farm plot. Missing: the first thing, other than gold,
+/// there is not enough of. Once: false for goods that the shop sells again and again.
+/// </summary>
+public sealed record PurchaseFacts(string Id, string Name, bool Owned, bool Unlocked, long Gold, string? Missing, bool Once);
+
 /// <summary>A pen on the player's land. Animals: how many of each it holds, by id. Takes: the ids it is for. Maintenance: 1 is as new.</summary>
 public sealed record PenFacts(string Land, IReadOnlyDictionary<string, int> Animals, IReadOnlyList<string> Takes, int Room, double Maintenance, int WantPets);
 
@@ -74,9 +80,11 @@ public interface IPlanGame
     AnimalFacts? FindAnimal(string animal);
     IReadOnlyList<PenFacts> Pens { get; }
     long Gold { get; }
+    /// <summary>An upgrade in the shop or a farm plot, by id. Null when there is no such thing.</summary>
+    PurchaseFacts? FindPurchase(string id);
     /// <summary>
     /// One piece of work on a plot (harvest, compost with an item, plant a crop, water) or on the pen of a land (pet,
-    /// repair, add an animal). Leaves alone what the character is doing.
+    /// repair, add an animal), or buy, for an upgrade or a plot. Leaves alone what the character is doing.
     /// </summary>
     Outcome Tend(string what, string place, string? with);
 

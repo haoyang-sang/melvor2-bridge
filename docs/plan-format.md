@@ -76,9 +76,9 @@ it eats the selected food, and when that is not enough it stops the action, whic
 as soon as the game is started again. A plan with a dangerous step and no `safety` is refused; `min_health: 0` says you
 want none. Safety does not act while the game is working out offline progress.
 
-### Upkeep: farms and animals
+### Upkeep: farms, animals and upgrades
 
-Crops and animals do not need the character, so they are looked after beside the steps, every few seconds:
+Crops, animals and the shop do not need the character, so they are looked after beside the steps, every few seconds:
 
 ```yaml
 upkeep:
@@ -92,6 +92,9 @@ upkeep:
     repair: true                # default true: repairs a pen that is down to 90%
     animals: {Sheep: 2}         # optional: have this many; buys what is missing, also when one dies of old age
     keep_gold: 5000             # optional: buying an animal never leaves less than this
+  upgrades:
+    buy: [Tree1, SteelReel]     # ids of shop upgrades and farm plots, the most important first
+    keep_gold: 1000             # optional: buying one never leaves less than this
 ```
 
 - **Farm:** a ripe plot is harvested, then planted again with the first crop of its list that is unlocked and has
@@ -101,6 +104,9 @@ upkeep:
   `upkeep.compost` what is left of the compost in use, which plots have some on, and when each bin is ready; the
   `compost` command shows the same without a plan, with all compost in the bank.
 - **Ranch:** products come by themselves, once an hour. Land and pens are not bought by upkeep: use `ranch_do` steps.
+- **Upgrades:** each one is bought once, as soon as it is unlocked and there is enough for it. One that is only short of
+  gold is saved for: what comes after it in the list must leave its price. One that is locked or lacks materials holds
+  nothing up; let the steps make the materials. `plan status` shows under `upkeep.upgrades` where each one stands.
 - **When:** while the game is open and the plan is applied: also during a pause the plan made itself, and after its
   last step. `plan pause` (or Pause in the game) rests upkeep too, until `plan resume`. `plan clear` ends it. What
   ripened while the game was closed is harvested once the game is open again and has caught up.

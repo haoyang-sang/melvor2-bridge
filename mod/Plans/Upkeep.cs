@@ -2,8 +2,11 @@ using System.Text.Json;
 
 namespace MelvorBridge.Plans;
 
-/// <summary>Farms and animals to look after beside the steps. Neither needs the character, so both go on whatever it is doing.</summary>
-public sealed record Upkeep(FarmUpkeep? Farm, RanchUpkeep? Ranch);
+/// <summary>What to look after beside the steps. None of it needs the character, so it goes on whatever that is doing.</summary>
+public sealed record Upkeep(FarmUpkeep? Farm, RanchUpkeep? Ranch, UpgradeUpkeep? Upgrades);
+
+/// <summary>Buy: ids of upgrades and farm plots, the most important first. KeepGold: buying one never leaves less than this.</summary>
+public sealed record UpgradeUpkeep(IReadOnlyList<string> Buy, long KeepGold);
 
 /// <summary>Plant: crops by kind of plot, the best one first. Kinds that are not in it get the crop they had.</summary>
 public sealed record FarmUpkeep(IReadOnlyDictionary<string, IReadOnlyList<string>> Plant, bool Water, string? Compost);
@@ -18,10 +21,10 @@ public static partial class PlanParser
         const string At = "upkeep";
         if (e.ValueKind != JsonValueKind.Object || !e.EnumerateObject().Any())
         {
-            problems.Add(new(At, "Must be a mapping with farm, ranch or both, like {farm: true}."));
+            problems.Add(new(At, "Must be a mapping with farm, ranch or upgrades, like {farm: true}."));
             return null;
         }
-        Unknown(e, At, ["farm", "ranch"], problems);
+        Unknown(e, At, ["farm", "ranch", "upgrades"], problems);
         FarmUpkeep? farm = null;
         if (Section(e, "farm", problems) is { } f)
         {
@@ -59,12 +62,29 @@ public static partial class PlanParser
                         if (animal.Value.ValueKind == JsonValueKind.Number && animal.Value.TryGetInt32(out int n) && n is >= 1 and <= 1000) animals[animal.Name] = n;
                         else problems.Add(new($"{At}.ranch.animals.{animal.Name}", "Must be how many to have, 1 or more."));
             }
-            long keep = 0;
-            if (r.TryGetProperty("keep_gold", out var k) && (k.ValueKind != JsonValueKind.Number || !k.TryGetInt64(out keep) || keep < 0))
-                problems.Add(new(At + ".ranch.keep_gold", "Must be an amount of gold, 0 or more."));
-            ranch = new(Flag(r, "pet", At + ".ranch", problems), Flag(r, "repair", At + ".ranch", problems), animals, keep);
+            ranch = new(Flag(r, "pet", At + ".ranch", problems), Flag(r, "repair", At + ".ranch", problems), animals, KeepGold(r, At + ".ranch", problems));
         }
-        return new(farm, ranch);
+        UpgradeUpkeep? upgrades = null;
+        if (e.TryGetProperty("upgrades", out var u))
+        {
+            if (u.ValueKind != JsonValueKind.Object || !u.EnumerateObject().Any()) problems.Add(new(At + ".upgrades", "Must be a mapping with a list to buy, like {buy: [SteelReel, Tree1]}."));
+            else
+            {
+                Unknown(u, At + ".upgrades", ["buy", "keep_gold"], problems);
+                JsonElement[] list = u.TryGetProperty("buy", out var b) && b.ValueKind == JsonValueKind.Array ? [.. b.EnumerateArray()] : [];
+                if (list.Length == 0 || list.Any(i => i.ValueKind != JsonValueKind.String || i.GetString()!.Length == 0)) problems.Add(new(At + ".upgrades.buy", "Must be a list of ids from 'melvor2 shop' or 'melvor2 farm', the most important first."));
+                else upgrades = new([.. list.Select(i => i.GetString()!).Distinct(StringComparer.OrdinalIgnoreCase)], KeepGold(u, At + ".upgrades", problems));
+            }
+        }
+        return new(farm, ranch, upgrades);
+
+        static long KeepGold(JsonElement e, string at, List<Problem> problems)
+        {
+            long keep = 0;
+            if (e.TryGetProperty("keep_gold", out var k) && (k.ValueKind != JsonValueKind.Number || !k.TryGetInt64(out keep) || keep < 0))
+                problems.Add(new(at + ".keep_gold", "Must be an amount of gold, 0 or more."));
+            return keep;
+        }
 
         // "true" is a section with nothing but the usual settings.
         static JsonElement? Section(JsonElement e, string name, List<Problem> problems)
@@ -90,7 +110,7 @@ public static partial class PlanParser
     }
 }
 
-/// <summary>Does what farms and animals need at the moment. It knows no time and keeps nothing: it looks, and acts on what it sees.</summary>
+/// <summary>Does what farms, animals and the shopping list need at the moment. It knows no time and keeps nothing: it looks, and acts on what it sees.</summary>
 public static class Caretaker
 {
     /// <summary>A pen is repaired from here down. The game's animals only start to mind below 0.75.</summary>
@@ -119,6 +139,9 @@ public static class Caretaker
         }
         foreach (string animal in upkeep.Ranch?.Animals.Keys ?? [])
             if (game.FindAnimal(animal) == null) problems.Add(new($"upkeep.ranch.animals.{animal}", $"There is no animal '{animal}'. 'melvor2 ranch' lists them."));
+        foreach (string id in upkeep.Upgrades?.Buy ?? [])
+            if (game.FindPurchase(id) is not { } p) problems.Add(new("upkeep.upgrades.buy", $"There is no upgrade or farm plot '{id}'. 'melvor2 shop' and 'melvor2 farm' list them."));
+            else if (!p.Once) problems.Add(new("upkeep.upgrades.buy", $"{p.Name} can be bought again and again. Use a 'run: buy' step, which says how many."));
     }
 
     public static Report Tend(Upkeep upkeep, IPlanGame game)
@@ -126,6 +149,7 @@ public static class Caretaker
         var work = new Work(game);
         if (upkeep.Farm is { } farm) Farm(farm, game, work);
         if (upkeep.Ranch is { } ranch) Ranch(ranch, game, work);
+        if (upkeep.Upgrades is { } upgrades) Upgrades(upgrades, game, work);
         return new([.. work.Done.Select(d => $"{d.What} ({string.Join(", ", d.Places)})")], work.Needs, work.Refused);
     }
 
@@ -201,6 +225,41 @@ public static class Caretaker
         foreach (PlotFacts plot in game.Plots.Where(p => p.CanWater)) work.Do("water", plot.Id, null, "watered");
 
         string Name(string? crop) => crop == null ? "a plot" : game.FindCrop(crop)?.Name ?? crop;
+    }
+
+    static void Upgrades(UpgradeUpkeep upgrades, IPlanGame game, Work work)
+    {
+        long keep = upgrades.KeepGold;
+        foreach (PurchaseFacts p in upgrades.Buy.Select(game.FindPurchase).OfType<PurchaseFacts>())
+        {
+            if (WhyNot(p, game, ref keep) is not { } why) work.Do("buy", p.Id, null, $"bought {p.Name}");
+            else if (p is { Owned: false, Unlocked: true }) work.Need($"{p.Name}: {why}");
+        }
+    }
+
+    /// <summary>Why this is not to be bought now, or null. One that is only short of gold is saved for: what comes after it must leave its price.</summary>
+    static string? WhyNot(PurchaseFacts p, IPlanGame game, ref long keep)
+    {
+        if (p.Owned) return "bought";
+        if (!p.Unlocked) return "locked";
+        if (p.Missing != null) return $"not enough {p.Missing}";
+        if (game.Gold - p.Gold >= keep) return null;
+        keep += p.Gold;
+        return $"costs {p.Gold} gold";
+    }
+
+    /// <summary>The list of upgrades, and where each one stands. Null when it cannot be read now.</summary>
+    public static object? Upgrades(Upkeep upkeep, IPlanGame? game)
+    {
+        if (upkeep.Upgrades is not { } upgrades || game == null) return null;
+        try
+        {
+            long keep = upgrades.KeepGold;
+            var list = new List<object>();
+            foreach (PurchaseFacts p in upgrades.Buy.Select(game.FindPurchase).OfType<PurchaseFacts>()) list.Add(new { id = p.Id, name = p.Name, state = WhyNot(p, game, ref keep) ?? "ready" });
+            return list;
+        }
+        catch (Exception) { return null; }
     }
 
     static void Ranch(RanchUpkeep ranch, IPlanGame game, Work work)

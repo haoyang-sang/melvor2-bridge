@@ -1,3 +1,4 @@
+using GamesByMalcs.Melvor2.Data.Currencies;
 using GamesByMalcs.Melvor2;
 using GamesByMalcs.Melvor2.Components.Actions;
 using GamesByMalcs.Melvor2.Components.CombatAreas;
@@ -86,6 +87,10 @@ public sealed class World(Game game)
     public string? Short(RecipeIngredients? costs) => costs == null ? null
         : costs.Items.FirstOrDefault(i => Bank.Inventory.GetQuantity(i.Item) < i.Quantity) is { } item ? $"{item.Item.DisplayName}"
         : costs.Currencies.FirstOrDefault(c => Bank.Wallet.GetQuantity(c.Currency) < c.Quantity) is { } money ? $"{money.Currency.DisplayName}" : null;
+
+    public string? ShortBesidesGold(RecipeIngredients costs) =>
+        costs.Items.FirstOrDefault(i => Bank.Inventory.GetQuantity(i.Item) < i.Quantity) is { } item ? $"{item.Item.DisplayName}"
+        : costs.Currencies.FirstOrDefault(c => c.Currency.Id != CurrencyIds.GoldPieces && Bank.Wallet.GetQuantity(c.Currency) < c.Quantity) is { } money ? $"{money.Currency.DisplayName}" : null;
 
     public static bool Met(ConditionGroup? group) => group == null || group.AreMet;
 

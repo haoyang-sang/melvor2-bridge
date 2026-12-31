@@ -55,7 +55,7 @@ static class Husbandry
                 .Select(p => new { id = p.Plot.LocalId, planted = p.PlantedRecipe?.DisplayName.ToString(), compost = CompostOn(p), ready = p.CanHarvest, readyInMinutes = MinutesLeft(p) }).ToList(),
             bins = plots.Where(p => IsBin(p.Plot.Category)).Select(p => new
             {
-                id = p.Plot.LocalId, owned = p.IsPurchased, canBuy = p.State.CanPurchase, making = p.PlantedRecipe?.DisplayName.ToString(),
+                id = p.Plot.LocalId, owned = p.IsPurchased, canBuy = Commands.CanBuyPlot(p), making = p.PlantedRecipe?.DisplayName.ToString(),
                 gives = p.PlantedRecipe?.Recipe.Product.Quantity, ready = p.CanHarvest, readyInMinutes = MinutesLeft(p),
             }).ToList(),
         };
@@ -80,7 +80,7 @@ static class Husbandry
     static bool Unlocked(RanchingAnimal a) => World.Met(a.Requirements) && World.Met(a.DisplayRequirements);
     static bool Unlocked(RanchingEnclosure p) => World.Met(p.Requirements) && World.Met(p.DisplayRequirements);
 
-    static long GoldIn(RecipeIngredients costs) => costs.Currencies.Where(c => c.Currency.Id == CurrencyIds.GoldPieces).Sum(c => c.Quantity);
+    internal static long GoldIn(RecipeIngredients costs) => costs.Currencies.Where(c => c.Currency.Id == CurrencyIds.GoldPieces).Sum(c => c.Quantity);
 
     public static AnimalFacts? FindAnimal(World w, string animal)
     {

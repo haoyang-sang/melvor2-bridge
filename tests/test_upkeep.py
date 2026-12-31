@@ -18,7 +18,7 @@ class UpkeepCase(PlanCase):
         """What upkeep asked of the game in the next seconds, without what the steps asked."""
         self.calls()
         self.status = self.advance(seconds)
-        return [c for c in self.calls() if c.split()[0] in ("harvest", "plant", "water", "compost", "pet", "repair", "add")]
+        return [c for c in self.calls() if c.split()[0] in ("harvest", "plant", "water", "compost", "pet", "repair", "add", "buy")]
 
     def farm(self, plots, **fake):
         self.call("fake", plots=plots, **fake)
@@ -128,6 +128,61 @@ class RanchTest(UpkeepCase):
         self.apply(plan(LONG, upkeep={"ranch": {"animals": {"Sheep": 1}}}))
         self.assertEqual(self.work(), [])
         self.assertIn("Sheep", self.status["upkeep"]["needs"][0])
+
+
+class UpgradesTest(UpkeepCase):
+    def shop(self, gold=None, **purchases):
+        self.call("fake", purchases=purchases, **({} if gold is None else {"gold": gold}))
+
+    def buying(self, *what, **settings):
+        self.apply(plan(LONG, upkeep={"upgrades": {"buy": list(what), **settings}}))
+
+    def states(self):
+        return {u["id"]: u["state"] for u in self.status["upkeep"]["upgrades"]}
+
+    def test_an_upgrade_is_bought_once_as_soon_as_it_is_unlocked_and_affordable(self):
+        self.shop(500, Reel={"gold": 1000, "unlocked": False})
+        self.buying("Reel")
+        self.assertEqual((self.work(), self.states(), self.status["upkeep"]["needs"]), ([], {"Reel": "locked"}, []))
+        self.shop(Reel={"unlocked": True})
+        self.assertEqual((self.work(), self.states()), ([], {"Reel": "costs 1000 gold"}))
+        self.assertEqual(self.status["upkeep"]["needs"], ["Reel: costs 1000 gold"])
+        self.shop(1000)
+        self.assertEqual((self.work(60), self.states()), (["buy Reel"], {"Reel": "bought"}))
+        self.assertEqual(self.status["upkeep"]["needs"], [])
+        self.assertIn("bought Reel", self.call("plan_log")[0]["note"] + self.call("plan_log")[1]["note"])
+
+    def test_gold_is_saved_for_the_first_of_the_list(self):
+        self.shop(1200, Plot={"gold": 1000}, Reel={"gold": 300}, Pole={"gold": 100})
+        self.buying("Plot", "Reel", "Pole", keep_gold=300)
+        self.assertEqual(self.work(60), [])                         # 1200 - 1000 leaves less than 300, and the others wait for it
+        self.shop(1450)
+        self.assertEqual(self.work(60), ["buy Plot"])
+        self.assertEqual(self.states(), {"Plot": "bought", "Reel": "costs 300 gold", "Pole": "costs 100 gold"})
+        self.shop(750)
+        self.assertEqual(self.work(60), ["buy Reel", "buy Pole"])
+
+    def test_what_is_locked_or_lacks_materials_holds_nothing_up(self):
+        self.shop(500, Plot={"gold": 400, "unlocked": False}, Reel={"gold": 400, "missing": "Steel Bar"}, Pole={"gold": 400})
+        self.buying("Plot", "Reel", "Pole")
+        self.assertEqual(self.work(60), ["buy Pole"])
+        self.assertEqual(self.states(), {"Plot": "locked", "Reel": "not enough Steel Bar", "Pole": "bought"})
+        self.assertEqual(self.status["upkeep"]["needs"], ["Reel: not enough Steel Bar"])
+
+    def test_a_refusal_is_reported(self):
+        self.call("fake", failTend={"buy": "the shop is closed"})
+        self.shop(500, Reel={"gold": 100})
+        self.buying("Reel")
+        self.assertEqual(self.work(60), ["buy Reel"])
+        self.assertIn("the shop is closed", self.status["upkeep"]["needs"][0])
+
+    def test_a_bad_list_is_refused(self):
+        self.shop(Reel={"gold": 100}, Feed={"gold": 1, "once": False})
+        for place, upgrades in (("upkeep.upgrades", True), ("upkeep.upgrades", {}), ("upkeep.upgrades.buy", {"buy": "Reel"}), ("upkeep.upgrades.buy", {"buy": []}),
+                                ("upkeep.upgrades.buy", {"buy": ["Yacht"]}), ("upkeep.upgrades.buy", {"buy": ["Feed"]}),
+                                ("upkeep.upgrades.keep_gold", {"buy": ["Reel"], "keep_gold": -1}), ("upkeep.upgrades.sell", {"buy": ["Reel"], "sell": True})):
+            with self.subTest(place, upgrades=upgrades):
+                self.assertIn(place, self.problems(plan(OAK, upkeep={"upgrades": upgrades})))
 
 
 class WhenTest(UpkeepCase):
