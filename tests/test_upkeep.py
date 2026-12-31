@@ -1,7 +1,7 @@
 """Farms and animals looked after beside a plan's steps, on the mod's real plan engine and a scripted game.
 
 The scripted farm knows the crops Potato and Onion (Allotments; Onion is locked until a test unlocks it) and Penril
-(Herbs), each planted with one of its own seed. The scripted ranch knows Sheep (1000 gold) and Chicken (100 gold).
+(Herbs), and Mulch (Compost Bins), each planted with one of its own seed. The scripted ranch knows Sheep (1000 gold) and Chicken (100 gold).
 """
 import unittest
 
@@ -52,6 +52,37 @@ class FarmTest(UpkeepCase):
         self.farm({"A1": {"state": "empty"}, "A2": {"state": "empty"}}, items={"Potato Seed": 5, "Compost": 1})
         self.apply(plan(LONG, upkeep={"farm": {"plant": {"Allotments": "Potato"}, "water": False, "compost": "Compost"}}))
         self.assertEqual(self.work(), ["compost A1 Compost", "plant A1 Potato", "plant A2 Potato"])
+
+    def test_compost_is_tracked(self):
+        self.farm({"A1": {"state": "empty"}, "A2": {"state": "empty"}}, items={"Potato Seed": 5, "Compost": 2})
+        self.apply(plan(LONG, upkeep={"farm": {"plant": {"Allotments": "Potato"}, "compost": "Compost"}}))
+        self.work()
+        compost = self.status["upkeep"]["compost"]
+        self.assertEqual((compost["use"], compost["left"], compost["on"]), ("Compost", 0, {"A1": "Compost", "A2": "Compost"}))
+        self.assertEqual(self.status["upkeep"]["needs"], ["Compost: no Compost left in the bank"])
+        self.farm({}, items={"Compost": 3})
+        self.work()
+        self.assertEqual((self.status["upkeep"]["compost"]["left"], self.status["upkeep"]["needs"]), (3, []))
+
+    def test_a_compost_bin_is_tracked_emptied_and_filled_again(self):
+        self.farm({"C1": {"category": "Compost Bins", "crop": "Mulch", "state": "growing", "minutesLeft": 90}}, items={"Mulch Seed": 1})
+        self.apply(plan(LONG, upkeep={"farm": True}))
+        self.assertEqual(self.work(), [])
+        compost = self.status["upkeep"]["compost"]
+        self.assertEqual((compost["use"], compost["left"], compost["on"]), (None, None, {}))
+        self.assertEqual(compost["bins"], [{"id": "C1", "making": "Mulch", "ready": False, "readyInMinutes": 90}])
+        self.farm({"C1": {"state": "ripe", "minutesLeft": None}})
+        self.assertEqual(self.work(), ["harvest C1", "plant C1 Mulch"])
+        self.farm({"C1": {"state": "ripe"}})
+        self.assertEqual(self.work(), ["harvest C1"])
+        self.assertEqual(self.status["upkeep"]["compost"]["bins"], [{"id": "C1", "making": None, "ready": False, "readyInMinutes": None}])
+        self.assertIn("Compost Bins: nothing to plant", self.status["upkeep"]["needs"][0])
+
+    def test_a_farm_that_cannot_be_read_does_not_break_the_status(self):
+        self.apply(plan(LONG, upkeep={"farm": True}))
+        self.farm({}, brokenFarm="no farm today")
+        self.work()
+        self.assertEqual((self.status["state"], self.status["upkeep"]["compost"]), ("running", None))
 
     def test_a_refusal_is_reported_and_not_tried_again_at_once(self):
         self.farm({"A1": {"crop": "Potato", "state": "ripe"}}, items={"Potato Seed": 5}, failTend={"harvest": "the bank is full"})

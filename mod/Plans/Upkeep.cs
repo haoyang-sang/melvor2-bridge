@@ -129,6 +129,26 @@ public static class Caretaker
         return new([.. work.Done.Select(d => $"{d.What} ({string.Join(", ", d.Places)})")], work.Needs, work.Refused);
     }
 
+    /// <summary>The compost the plan uses, how much is left, the plots that have some on, and the bins that make it. Null when the farm cannot be read now.</summary>
+    public static object? Compost(Upkeep upkeep, IPlanGame? game)
+    {
+        if (upkeep.Farm is not { } farm || game == null) return null;
+        try
+        {
+            var plots = game.Plots;
+            return new
+            {
+                use = farm.Compost, left = farm.Compost == null ? null : game.Have(farm.Compost),
+                on = plots.Where(p => p.Compost != null).ToDictionary(p => p.Id, p => p.Compost),
+                bins = plots.Where(p => p.IsBin).Select(p => new
+                {
+                    id = p.Id, making = p.Empty || p.Crop == null ? null : game.FindCrop(p.Crop)?.Name ?? p.Crop, ready = p.Ripe, readyInMinutes = p.MinutesLeft,
+                }).ToList(),
+            };
+        }
+        catch (Exception) { return null; }   // the status is read to find out what is wrong: it must not fail with the farm
+    }
+
     /// <summary>Does the work and keeps the account. The same work in several places is told once.</summary>
     sealed class Work(IPlanGame game)
     {
@@ -176,6 +196,7 @@ public static class Caretaker
             if (farm.Compost != null && plot.CanCompost && game.Have(farm.Compost) > 0) work.Do("compost", plot.Id, farm.Compost, $"put {farm.Compost} on");
             work.Do("plant", plot.Id, crop.Id, $"planted {crop.Name}");
         }
+        if (farm.Compost != null && game.Have(farm.Compost) == 0) work.Need($"Compost: no {farm.Compost} left in the bank");
         if (!farm.Water) return;
         foreach (PlotFacts plot in game.Plots.Where(p => p.CanWater)) work.Do("water", plot.Id, null, "watered");
 

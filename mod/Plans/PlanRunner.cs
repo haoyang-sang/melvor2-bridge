@@ -551,6 +551,7 @@ public sealed class PlanRunner
                 looksAfter = new[] { plan.Upkeep.Farm == null ? null : "farm", plan.Upkeep.Ranch == null ? null : "ranch" }.OfType<string>().ToList(),
                 last = _tended is { } tended ? new { time = tended.At, what = tended.What } : null,
                 needs = _needs,
+                compost = Caretaker.Compost(plan.Upkeep, game),
             },
         };
     }

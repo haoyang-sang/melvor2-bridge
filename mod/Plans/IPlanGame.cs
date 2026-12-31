@@ -19,8 +19,11 @@ public readonly record struct Outcome(OutcomeKind Kind, string? Note = null)
 /// <summary>Something that can be planted. Missing: the first thing the bank is short of for one planting.</summary>
 public sealed record CropFacts(string Id, string Name, string Category, bool Unlocked, string? Missing);
 
-/// <summary>A farm plot the player owns. Crop: the id of what grows in it, or grew in it last. CanCompost: an empty plot that takes compost and has none.</summary>
-public sealed record PlotFacts(string Id, string Category, string? Crop, bool Ripe, bool Empty, bool CanWater, bool CanCompost);
+/// <summary>
+/// A farm plot the player owns; a compost bin is one too. Crop: the id of what grows in it, or grew in it last.
+/// CanCompost: an empty plot that takes compost and has none. Compost: the name of what is on it. MinutesLeft: until it is ripe.
+/// </summary>
+public sealed record PlotFacts(string Id, string Category, string? Crop, bool Ripe, bool Empty, bool CanWater, bool CanCompost, string? Compost, bool IsBin, double? MinutesLeft);
 
 /// <summary>An animal to buy. Missing: the first item, not gold, the bank is short of for one.</summary>
 public sealed record AnimalFacts(string Id, string Name, bool Unlocked, long Gold, string? Missing);

@@ -13,13 +13,14 @@ sealed class FakeGame : IPlanGame
         public Dictionary<string, long> Needs = new();
     }
 
-    sealed class Plot { public string Category = "Allotments", State = "empty"; public string? Crop; public bool Watered, Composted; }
+    const string Bins = "Compost Bins";
+    sealed class Plot { public string Category = "Allotments", State = "empty"; public string? Crop, Compost; public bool Watered; public double? MinutesLeft; }
     sealed class Pen { public Dictionary<string, int> Animals = new(); public List<string> Takes = []; public int Room, WantPets; public double Maintenance = 1; }
 
     readonly Dictionary<string, Plot> _plots = new();
     readonly Dictionary<string, Pen> _pens = new();
     readonly Dictionary<string, (string Category, bool Unlocked)> _crops = new(StringComparer.OrdinalIgnoreCase)
-        { ["Potato"] = ("Allotments", true), ["Onion"] = ("Allotments", false), ["Penril"] = ("Herbs", true) };
+        { ["Potato"] = ("Allotments", true), ["Onion"] = ("Allotments", false), ["Penril"] = ("Herbs", true), ["Mulch"] = (Bins, true) };
     readonly Dictionary<string, long> _animals = new(StringComparer.OrdinalIgnoreCase) { ["Sheep"] = 1000, ["Chicken"] = 100 };
     readonly Dictionary<string, string> _failTend = new();
     string? _brokenFarm;
@@ -92,6 +93,7 @@ sealed class FakeGame : IPlanGame
                             {
                                 case "category": plot.Category = p.Value.GetString()!; break;
                                 case "crop": plot.Crop = p.Value.GetString(); break;
+                                case "minutesLeft": plot.MinutesLeft = p.Value.ValueKind == JsonValueKind.Null ? null : p.Value.GetDouble(); break;
                                 case "state": plot.State = p.Value.GetString()!; break;   // empty, growing or ripe
                                 default: throw new CommandException("bad_request", $"fake plot: unknown field '{p.Name}'");
                             }
@@ -205,7 +207,7 @@ sealed class FakeGame : IPlanGame
         return _failRun.TryGetValue(command, out string? why) ? Outcome.Refused(why) : Outcome.Done;
     }
 
-    public IReadOnlyList<string> FarmCategories => ["Allotments", "Herbs"];
+    public IReadOnlyList<string> FarmCategories => ["Allotments", "Herbs", Bins];
 
     public CropFacts? FindCrop(string crop)
     {
@@ -215,7 +217,8 @@ sealed class FakeGame : IPlanGame
 
     public IReadOnlyList<PlotFacts> Plots => _brokenFarm != null ? throw new InvalidOperationException(_brokenFarm)
         : [.. _plots.Select(p => new PlotFacts(p.Key, p.Value.Category, p.Value.Crop, p.Value.State == "ripe", p.Value.State == "empty",
-            p.Value.State == "growing" && !p.Value.Watered, p.Value.State == "empty" && !p.Value.Composted))];
+            p.Value.State == "growing" && !p.Value.Watered && p.Value.Category != Bins, p.Value.State == "empty" && p.Value.Compost == null && p.Value.Category != Bins,
+            p.Value.Compost, p.Value.Category == Bins, p.Value.MinutesLeft))];
 
     public AnimalFacts? FindAnimal(string animal)
     {
@@ -233,8 +236,8 @@ sealed class FakeGame : IPlanGame
         if (_failTend.TryGetValue(what, out string? why)) return Outcome.Refused(why);
         switch (what)
         {
-            case "harvest": (_plots[place].State, _plots[place].Watered, _plots[place].Composted) = ("empty", false, false); break;
-            case "compost": _plots[place].Composted = true; _items[with!]--; break;
+            case "harvest": (_plots[place].State, _plots[place].Watered, _plots[place].Compost) = ("empty", false, null); break;
+            case "compost": _plots[place].Compost = with; _items[with!]--; break;
             case "plant": (_plots[place].State, _plots[place].Crop) = ("growing", with); _items[with + " Seed"]--; break;
             case "water": _plots[place].Watered = true; break;
             case "pet": _pens[place].WantPets = 0; break;

@@ -63,6 +63,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             "shop" => ShopList(w, a),
             "equipment" => EquipmentList(w),
             "farm" => FarmInfo(w),
+            "compost" => Husbandry.CompostInfo(w),
             "ranch" => Husbandry.RanchInfo(w),
             "quests" => Quests.List(w, a.Text("quest"), a.Flag("all")),
             "events" => Events(w, a.Int("limit", 1) ?? 20),
@@ -517,7 +518,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
         return farm.ActiveCategories.Values.Select(c => new
         {
             category = $"{c.Data.DisplayName}",
-            plots = c.Plots.Select(p => new { id = p.Plot.LocalId, owned = p.IsPurchased, canBuy = p.State.CanPurchase, planted = p.PlantedRecipe?.DisplayName.ToString(), ready = p.CanHarvest, canPlant = p.CanPlant, watered = p.IsWatered, canWater = p.CanWater, canCompost = p.CanCompost }),
+            plots = c.Plots.Select(p => new { id = p.Plot.LocalId, owned = p.IsPurchased, canBuy = p.State.CanPurchase, planted = p.PlantedRecipe?.DisplayName.ToString(), ready = p.CanHarvest, readyInMinutes = Husbandry.MinutesLeft(p), canPlant = p.CanPlant, compost = Husbandry.CompostOn(p), watered = p.IsWatered, canWater = p.CanWater, canCompost = p.CanCompost }),
             recipes = c.Recipes.Select(r => new { id = r.LocalId, name = $"{r.DisplayName}", product = r.Product.Item.Id }),
         }).ToList();
     }

@@ -23,7 +23,9 @@ COMMANDS = {
     "item": ("One item: price, healing, what makes it and what uses it.", ITEM, {}, False),
     "shop": ("What the shop sells right now.", {}, {**SEARCH, **LOCKED}, False),
     "equipment": ("Worn items, loadouts, prayers and spells.", {}, {}, False),
-    "farm": ("Farming plots and what can be planted.", {}, {}, False),
+    "farm": ("Farming plots, when they are ripe, and what can be planted.", {}, {}, False),
+    "compost": ("Compost: how much is in the bank, what is on each farm plot, and what the compost bins make and when "
+                "it is ready.", {}, {}, False),
     "quests": ("Quests in progress: what the current step wants handed in or done, and how far it is.", {},
                {"quest": p(S, "One quest id, e.g. MQ2"), "all": p(B, "Also locked and finished quests")}, False),
     "events": ("The game's own event log, newest first.", {}, {"limit": p(I, "How many (default 20)")}, False),

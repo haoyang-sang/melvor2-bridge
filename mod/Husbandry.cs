@@ -1,5 +1,6 @@
 using GamesByMalcs.Melvor2.Data.Recipes;
 using GamesByMalcs.Melvor2.Data.Currencies;
+using GamesByMalcs.Melvor2.Data.Items;
 using GamesByMalcs.Melvor2.Entities.Farming;
 using GamesByMalcs.Melvor2.Entities.Ranching;
 using MelvorBridge.Plans;
@@ -32,7 +33,33 @@ static class Husbandry
             from p in c.Plots
             where p.IsPurchased
             select new PlotFacts(p.Plot.LocalId, $"{c.Data.DisplayName}", (p.PlantedRecipe ?? p.SelectedRecipe)?.Recipe.LocalId, p.CanHarvest, p.State.CanPlant, p.CanWater,
-                p.State.CanCompost && p.Plot.Category.CanCompost && p.CurrentCompost == null)];
+                p.State.CanCompost && p.Plot.Category.CanCompost && p.CurrentCompost == null, CompostOn(p), IsBin(p.Plot.Category), MinutesLeft(p))];
+
+    static bool IsBin(FarmingCategory kind) => kind.LocalId == "CompostBins";
+
+    public static string? CompostOn(ActiveFarmingPlot plot) => plot.CurrentCompost?.Item.DisplayName.ToString();
+
+    /// <summary>Until what grows in the plot is ripe. Null when nothing is growing.</summary>
+    public static double? MinutesLeft(ActiveFarmingPlot plot) =>
+        !plot.CanHarvest && plot.State.Timer is { IsStopped: false } timer ? Math.Round(timer.WaitTime * (1 - timer.Progress) / 60000, 1) : null;
+
+    /// <summary>All compost: in the bank, on the plots, and in the bins.</summary>
+    public static object CompostInfo(World w)
+    {
+        var plots = Farm(w).ActivePlots.Values;
+        return new
+        {
+            bank = w.Game.Data.GetDataRegistryOutput<Item>().GetAllObjects().Where(i => i.Capabilities.Contains<CompostCapability>())
+                .Select(i => new { id = i.Id, name = $"{i.DisplayName}", have = (long)w.Bank.Inventory.GetQuantity(i) }).ToList(),
+            plots = plots.Where(p => p.IsPurchased && p.Plot.Category.CanCompost)
+                .Select(p => new { id = p.Plot.LocalId, planted = p.PlantedRecipe?.DisplayName.ToString(), compost = CompostOn(p), ready = p.CanHarvest, readyInMinutes = MinutesLeft(p) }).ToList(),
+            bins = plots.Where(p => IsBin(p.Plot.Category)).Select(p => new
+            {
+                id = p.Plot.LocalId, owned = p.IsPurchased, canBuy = p.State.CanPurchase, making = p.PlantedRecipe?.DisplayName.ToString(),
+                gives = p.PlantedRecipe?.Recipe.Product.Quantity, ready = p.CanHarvest, readyInMinutes = MinutesLeft(p),
+            }).ToList(),
+        };
+    }
 
     // ---- ranch ----
 

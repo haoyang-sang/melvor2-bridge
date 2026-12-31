@@ -86,7 +86,7 @@ upkeep:
     plant:                      # by kind of plot: a crop, or a list with the best one first
       Allotments: [Strawberry, Onion, Potato]
     water: true                 # default true
-    compost: Compost            # optional: put this on an empty plot before planting, while there is any
+    compost: Compost            # optional: put this (or Fertiliser ...) on an empty plot before planting, while there is any
   ranch:                        # or just `ranch: true`
     pet: true                   # default true
     repair: true                # default true: repairs a pen that is down to 90%
@@ -96,6 +96,10 @@ upkeep:
 
 - **Farm:** a ripe plot is harvested, then planted again with the first crop of its list that is unlocked and has
   seeds. A kind of plot that is not listed gets the crop it had. An empty plot with neither is left alone.
+- **Compost bins** are plots too: `Compost Bins: Compost` under `plant` empties a bin when it is ready (24 hours) and
+  fills it again (200 Onions for 15 Compost). A bin that is not listed gets what it had. `plan status` shows under
+  `upkeep.compost` what is left of the compost in use, which plots have some on, and when each bin is ready; the
+  `compost` command shows the same without a plan, with all compost in the bank.
 - **Ranch:** products come by themselves, once an hour. Land and pens are not bought by upkeep: use `ranch_do` steps.
 - **When:** while the game is open and the plan is applied: also during a pause the plan made itself, and after its
   last step. `plan pause` (or Pause in the game) rests upkeep too, until `plan resume`. `plan clear` ends it. What
