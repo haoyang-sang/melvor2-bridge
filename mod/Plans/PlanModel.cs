@@ -61,6 +61,7 @@ public static partial class PlanParser
         ["ranch_do"] = [("do", Arg.Text, true), ("land", Arg.Text, true), ("with", Arg.Text, false)],
         ["quest_do"] = [("quest", Arg.Text, true)],
         ["select_bait"] = [("item", Arg.Text, true)],
+        ["select_stance"] = [("stance", Arg.Text, true)],
     };
 
     static readonly string[] s_top = ["character", "goal", "repeat", "safety", "upkeep", "steps"];

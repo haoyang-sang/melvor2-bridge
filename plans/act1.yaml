@@ -1,5 +1,5 @@
 character: Insubordinate
-goal: Act 1, quests 7 and 8 (quests 1 to 6 are claimed; Woodcutting and Firemaking 39 are done). Farming 15 and a tree plot
+goal: Act 1, quests 7 and 8 (quests 1 to 6 are claimed). Farming 25, and the combat levels for their two bosses
 safety:
   min_health: 50
 upkeep:
@@ -23,34 +23,38 @@ upkeep:
     buy: [Tree1, Herb3, WillowFishingPole]
     keep_gold: 1000
 steps:
-  - do: Woodcutting/WillowTree
-    name: willow for the fishing pole
-    for: 10m
-    until: {have: {Willow Log: 45}}
+  # The bosses of quests 7 and 8 need about 35 in Attack, Strength, Defence and Hitpoints. Giant Chickens give about
+  # 6,700 XP an hour with the mallet, and hit for 18 at most. A Sardine heals 53; about 50 are eaten in an hour.
+  - {run: equip, with: {item: Silver Topaz Amulet}, name: wear the amulet, if_fails: skip}
+  - {run: select_food, with: {item: Sardine}, name: sardines to eat}
+  - do: Combat/CorruptedFarmlands/GiantChicken
+    name: chickens for Strength
+    for: 3h
+    until: {level: {Strength: 35}}
 
-  # Fish until Farming 15, then on, selling the catch every few hours: it pays for the upgrades above. Rapid Runs
-  # (Fishing 39) pays about 14,000 an hour.
-  - do: Fishing/RapidRuns
-    name: fish until Farming 15
-    for: 16h
-    until: {level: {Farming: 15}}
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 1", if_fails: skip}
-  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 1", if_fails: skip}
+  # Then fish, selling the catch every few hours: it pays for the upgrades above. Rapid Runs pays about 14,000 an hour.
   - do: Fishing/RapidRuns
     name: fish on
+    for: 3h
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 1", if_fails: skip}
+  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 1", if_fails: skip}
+  # A dagger trains Attack, at about the same pace.
+  - {run: equip, with: {item: Iron Dagger}, name: take a dagger}
+  - do: Combat/CorruptedFarmlands/GiantChicken
+    name: chickens for Attack
+    for: 4h
+    until: {level: {Attack: 35}}
+  - {run: equip, with: {item: Iron Mallet}, name: take the mallet back, if_fails: skip}
+  - do: Fishing/RapidRuns
+    name: fish on, 2
     for: 3h
   - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 2", if_fails: skip}
   - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 2", if_fails: skip}
   - do: Fishing/RapidRuns
-    name: fish on, 2
+    name: fish on, 3
     for: 3h
   - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 3", if_fails: skip}
   - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 3", if_fails: skip}
-  - do: Fishing/RapidRuns
-    name: fish on, 3
-    for: 3h
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 4", if_fails: skip}
-  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 4", if_fails: skip}
   - do: Fishing/RapidRuns
     name: fish on, 4
     for: 8h

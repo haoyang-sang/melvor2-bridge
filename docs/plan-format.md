@@ -63,6 +63,7 @@ best kind that is there.
 | `ranch_do` | `do` (buy_land, build, add, pet or repair), `land` (an id from `melvor2 ranch`), `with`: the pen to build or upgrade to, or the animal to add |
 | `quest_do` | `quest` (an id from `melvor2 quests`): starts it (and hands in what its first step wants), hands in what its step wants from the bank, or claims its rewards |
 | `select_bait` | `item`: the fishing bait to use |
+| `select_stance` | `stance`: of the weapon in hand, as `melvor2 equipment` lists them. Stab trains Attack, Slash Attack and Strength, Crush Strength, Block Defence |
 
 `if_fails` for a `run` step is `pause` by default: a plan that could not sell or equip something stops and says so.
 Write `if_fails: skip` when the command is allowed to fail. `sell`, `bury`, `open` and `buy` cannot be undone, and a

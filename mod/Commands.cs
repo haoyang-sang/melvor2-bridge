@@ -7,6 +7,7 @@ using GamesByMalcs.Melvor2.Components.Toolbelt;
 using GamesByMalcs.Melvor2.Components.ToolbeltEquipping;
 using GamesByMalcs.Melvor2.Core.InventoryWalletTransactions;
 using GamesByMalcs.Melvor2.Data.Items;
+using GamesByMalcs.Melvor2.Entities.Combat;
 using GamesByMalcs.Melvor2.Entities.Farming;
 using GamesByMalcs.Melvor2.Entities.Fishing;
 using GamesByMalcs.Melvor2.Entities.Shop;
@@ -84,6 +85,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             "ranch_do" => Husbandry.RanchDo(w, a.Need("do"), a.Need("land"), a.Text("with")),
             "quest_do" => Quests.Do(w, a.Need("quest")),
             "select_bait" => SelectBait(w, a),
+            "select_stance" => SelectStance(w, a),
             "guard" => SetGuard(a),
             _ => throw NotFound($"Unknown command '{name}'"),
         };
@@ -204,6 +206,8 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
                 ? new { slot = s.LocalId, item = (string?)null, quantity = 0, takenUpBy = (string?)null }
                 : x.IsOccupied ? new { slot = s.LocalId, item = (string?)null, quantity = 0, takenUpBy = (string?)x.Equipped.Item.Id }
                 : new { slot = s.LocalId, item = (string?)x.Equipped.Item.Id, quantity = x.Quantity, takenUpBy = (string?)null }),
+            stance = cb.Player.GetSelectedStance(cb.Equipment.CurrentWeapon.Weapon.Type).LocalId,
+            stances = cb.Equipment.CurrentWeapon.Weapon.Type.Stances.Select(s => new { id = s.LocalId, trains = s.ExperienceGain.Select(g => $"{g.Component.Entity.LocalId} {g.ExperiencePerDamage}") }),
             loadouts = cb.Loadouts.ActiveLoadouts.Values.Select(l => new { id = l.Data.LocalId, name = $"{l.Name}", unlocked = l.IsUnlocked, current = ReferenceEquals(l, cb.Loadouts.CurrentLoadout) }),
             prayers = cb.Prayer.ActivePrayers.Values.Where(p => p.UnlockRequirements.AreMet).Select(p => new { id = p.Data.LocalId, name = $"{p.DisplayName}", on = cb.Prayer.IsPrayerSelected(p.Data) }),
             spells = cb.MagicSpells.ActiveSpells.Values.Where(s => s.IsAvailable).Select(s => new { id = s.Data.LocalId, name = $"{s.Data.DisplayName}", on = s.IsSelected }),
@@ -350,6 +354,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
                 case "spell": arg = "id"; Named(w.Combat.MagicSpells.ActiveSpells.Values, x => x.Data.LocalId, a.Need("id"), "spell"); break;
                 case "quest_do": arg = "quest"; Quests.Find(w, a.Need("quest")); break;
                 case "select_bait": arg = "item"; BaitItem(w, a); break;
+                case "select_stance": arg = "stance"; FindStance(w, a.Need("stance"), anyWeapon: true); break;
                 case "ranch_do": Husbandry.CheckRanch(w, a.Need("do"), a.Need("land"), a.Text("with"), at => arg = at); break;
                 case "farm_do":
                     var farm = w.Entity<FarmingEntity>().Passive;
@@ -538,6 +543,22 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
         var bait = w.Entity<FishingEntity>().BaitComponent;
         bait.SelectBait(item);
         return bait.SelectedBait == item ? new { bait = item.Id, have = w.Bank.Inventory.GetQuantity(item) } : throw Refused("The game did not take the bait");
+    }
+
+    /// <summary>An attack stance by id or name: of the weapon in hand, or, for a plan that changes the weapon first, of any.</summary>
+    static AttackStance FindStance(World w, string text, bool anyWeapon = false)
+    {
+        IEnumerable<AttackStance> all = anyWeapon ? w.Game.Data.GetDataRegistryOutput<AttackStance>().GetAllObjects() : w.Combat.Equipment.CurrentWeapon.Weapon.Type.Stances;
+        return all.FirstOrDefault(s => s.LocalId.Equals(text, StringComparison.OrdinalIgnoreCase) || $"{s.DisplayName}".Equals(text, StringComparison.OrdinalIgnoreCase))
+            ?? throw Refused($"{(anyWeapon ? "There is" : "The weapon in hand has")} no stance '{text}'. It can be: {string.Join(", ", all.Select(s => s.LocalId))}");
+    }
+
+    static object SelectStance(World w, Args a)
+    {
+        AttackStance stance = FindStance(w, a.Need("stance"));
+        var type = w.Combat.Equipment.CurrentWeapon.Weapon.Type;
+        w.Combat.Player.SetSelectedStance(type, stance);
+        return w.Combat.Player.GetSelectedStance(type) == stance ? new { stance = stance.LocalId, weapon = type.LocalId } : throw Refused("The game did not take the stance");
     }
 
     static object FarmInfo(World w)

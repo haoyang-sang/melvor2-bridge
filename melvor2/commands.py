@@ -57,6 +57,8 @@ COMMANDS = {
                  {"with": p(S, "For build: the pen's id. For add: the animal's id.")}, True),
     "quest_do": ("Press what there is to press for a quest: start it, hand in what its step wants, claim its rewards.",
                  {"quest": p(S, "Quest id from 'quests', e.g. MQ2")}, {}, True),
+    "select_stance": ("Choose the attack stance of the weapon in hand, and with it the skill that fighting trains. "
+                      "'equipment' lists them.", {"stance": p(S, "Stance id, e.g. Block (Defence) or Crush (Strength)")}, {}, True),
     "select_bait": ("Choose the fishing bait to use.", {"item": p(S, "Item id or exact name")}, {}, True),
     "guard": ("Low-health guard for dangerous actions: eats, then stops the action. 0 turns it off. "
               "Resets when the game restarts.",

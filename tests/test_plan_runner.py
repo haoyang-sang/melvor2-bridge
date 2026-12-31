@@ -613,6 +613,12 @@ class ControlTest(PlanCase):
 
 
 class CommandStepTest(PlanCase):
+    def test_the_attack_style_can_be_chosen(self):
+        self.apply(plan({"run": "select_stance", "with": {"stance": "Block"}}, OAK))
+        self.advance(2)
+        self.assertTrue(any("select_stance" in c for c in self.calls()))
+        self.assertIn("steps[0].with.stance", self.problems(plan({"run": "select_stance", "with": {}}, OAK)))
+
     RAN = 'run sell {"item":"Oak Logs","quantity":"all"}'
 
     def test_a_command_runs_once_between_the_steps_around_it(self):
