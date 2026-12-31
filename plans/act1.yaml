@@ -17,48 +17,40 @@ upkeep:
   ranch:
     animals: {Sheep: 2}
     keep_gold: 1000
+  # Bought as soon as unlocked and affordable, the first one saved for first: a tree plot (Farming 15, 100,000), a third
+  # herb plot (Farming 20, 60,000), and a pole that doubles 1 more catch in 50 (15,000 and 45 Willow Logs).
+  upgrades:
+    buy: [Tree1, Herb3, WillowFishingPole]
+    keep_gold: 1000
 steps:
-  # Upgrades first. Fishing earns the gold, so what makes it faster pays back: the Oak Pole doubles 1 catch in 50, the
-  # Steel Reel takes a second off the longest wait. The cooking station means fewer burnt cakes in quest 7. Together
-  # 22,000 gold; the fish in the bank are worth 123,000, so the 100,000 for the tree plot stay.
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: sell the salmon so far, if_fails: skip}
-  - {run: sell, with: {item: Raw Trout, quantity: all}, name: sell the trout so far, if_fails: skip}
-  - {run: sell, with: {item: Raw Pike, quantity: all}, name: sell the pike so far, if_fails: skip}
-  - {run: sell, with: {item: Raw Perch, quantity: all}, name: sell the perch so far, if_fails: skip}
-  - do: Woodcutting/OakTree
-    name: oak for the fishing pole
+  - do: Woodcutting/WillowTree
+    name: willow for the fishing pole
     for: 10m
-    until: {have: {Oak Log: 35}}
-  - {run: buy, with: {id: OakFishingPole}, name: buy the oak fishing pole, if_fails: skip}
-  - do: Mining/IronOre
-    name: iron ore for steel
-    for: 10m
-    until: {have: {Iron Ore: 15}}
-  - do: Smithing/SteelBar
-    for: 10m
-    until: {have: {Steel Bar: 40}}
-  - {run: buy, with: {id: SteelReel}, name: buy the steel reel, if_fails: skip}
-  - do: Smithing/CopperBar
-    for: 10m
-    until: {have: {Copper Bar: 25}}
-  - {run: buy, with: {id: CopperCookstation}, name: buy the copper cooking station, if_fails: skip}
+    until: {have: {Willow Log: 45}}
 
-  # Then fish until Farming 15, for the 100,000 gold a tree plot costs. Rapid Runs (Fishing 39) pays about 13,900 an
-  # hour, Pier Walk 10,900.
+  # Fish until Farming 15, then on, selling the catch every few hours: it pays for the upgrades above. Rapid Runs
+  # (Fishing 39) pays about 14,000 an hour.
   - do: Fishing/RapidRuns
     name: fish until Farming 15
     for: 16h
     until: {level: {Farming: 15}}
-  - {run: sell, with: {item: Raw Pike, quantity: all}, name: sell the pike, if_fails: skip}
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: sell the salmon, if_fails: skip}
-  - {run: sell, with: {item: Raw Trout, quantity: all}, name: sell the trout, if_fails: skip}
-  - {run: sell, with: {item: Raw Perch, quantity: all}, name: sell the perch, if_fails: skip}
-  - {run: farm_do, with: {do: buy, plot: Tree1}, name: tree plot, if_fails: skip}
-  - do: Fishing/RapidRuns
-    name: fish for the tree plot
-    for: 2h
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 2", if_fails: skip}
-  - {run: farm_do, with: {do: buy, plot: Tree1}, name: "tree plot, try 2", if_fails: skip}
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 1", if_fails: skip}
+  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 1", if_fails: skip}
   - do: Fishing/RapidRuns
     name: fish on
+    for: 3h
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 2", if_fails: skip}
+  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 2", if_fails: skip}
+  - do: Fishing/RapidRuns
+    name: fish on, 2
+    for: 3h
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 3", if_fails: skip}
+  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 3", if_fails: skip}
+  - do: Fishing/RapidRuns
+    name: fish on, 3
+    for: 3h
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 4", if_fails: skip}
+  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 4", if_fails: skip}
+  - do: Fishing/RapidRuns
+    name: fish on, 4
     for: 8h

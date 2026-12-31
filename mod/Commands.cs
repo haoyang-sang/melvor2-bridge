@@ -291,8 +291,9 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
 
     static ActiveFarmingPlot? Plot(World w, string id) => w.Entity<FarmingEntity>().Passive.ActivePlots.Values.FirstOrDefault(p => p.Plot.LocalId.Equals(id, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The game sells a plot to whoever has the gold: that its level is reached is for the caller to check.</summary>
-    internal static bool CanBuyPlot(ActiveFarmingPlot p) => !p.IsPurchased && p.State.CanPurchase && World.Met(p.Plot.Requirements) && World.Met(p.Plot.DisplayRequirements);
+    /// <summary>The game sells a plot to whoever has the gold: that its level is reached, and its kind unlocked, is for the caller to check.</summary>
+    internal static bool CanBuyPlot(ActiveFarmingPlot p) => !p.IsPurchased && p.State.CanPurchase && World.Met(p.Plot.Requirements) && World.Met(p.Plot.DisplayRequirements)
+        && World.Met(p.Plot.Category.Requirements) && World.Met(p.Plot.Category.DisplayRequirements);   // a mill farm needs the mill
 
     /// <summary>An upgrade in the shop or a farm plot, by id, for a plan's upkeep. Null when there is no such thing.</summary>
     internal static PurchaseFacts? PurchaseFacts(World w, string id)
