@@ -1,5 +1,5 @@
 character: Insubordinate
-goal: Act 1, quests 7 and 8 (quests 1 to 6 are claimed). Seeds and farm plots first, then the levels both quests need
+goal: Act 1, quests 7 and 8 (quests 1 to 6 are claimed; Woodcutting and Firemaking 39 are done). Farming 15 and a tree plot
 safety:
   min_health: 50
 upkeep:
@@ -17,80 +17,49 @@ upkeep:
     animals: {Sheep: 2}
     keep_gold: 1000
 steps:
-  # Farm: a third allotment, and seeds from the nests and survey finds in the bank.
-  - {run: farm_do, with: {do: buy, plot: Allotment3}, name: buy a third allotment, if_fails: skip}
-  - {run: buy, with: {id: BankSpaceFishing1}, name: buy 20 bank slots, if_fails: skip}
-  - {run: open, with: {item: Bird Nest, quantity: all}, name: open the bird nests, if_fails: skip}
+  # Seeds in the bank first: the survey finds of the hunt, and nests from the trees.
   - {run: open, with: {item: Small Survey Findings, quantity: all}, name: open the survey findings, if_fails: skip}
+  - {run: open, with: {item: Bird Nest, quantity: all}, name: open the bird nests, if_fails: skip}
 
-  # Herb seeds from birds, 1 in 5 catches each: Greentail drops Penril and Sourweed, Bluetail (Hunting 25) Mantalyme.
-  # A trap is 1 Oak Log, 3 String (1 Flax) and 4 Feathers; a catch takes 2 or 3.
+  # Both herb plots stand empty for want of Penril seeds: 2 to a bed, 47 XP in 2 hours. That is 16 hours to Farming 15
+  # without them and 10 with them. Greentails drop Penril and Sourweed seeds, 1 in 5 catches each.
+  - do: Hunting/GreentailBird
+    name: greentails, the traps in the bank
+    for: 1h
+  # 200 more traps: 1 Oak Log, 3 String (1 Flax) and 4 Feathers each.
   - do: Woodcutting/FlaxBush
     for: 20m
-    until: {have: {Flax: 250}}
+    until: {have: {Flax: 200}}
   - do: Crafting/String
     for: 20m
-    until: {have: {String: 750}}
+    until: {have: {String: 600}}
+  - do: Woodcutting/OakTree
+    name: oak for traps
+    for: 20m
+    until: {have: {Oak Log: 200}}
   - do: Crafting/BasicSmallBirdCatcher
     for: 15m
-    until: {have: {Basic Small Bird Catcher: 150}}
+    until: {have: {Basic Small Bird Catcher: 200}}
   - do: Hunting/GreentailBird
-    for: 2h
-    until: {have: {Sourweed Herb Seed: 14}}
-  - do: Woodcutting/OakTree
-    name: oak for the second traps
-    for: 10m
-    until: {have: {Oak Log: 100}}
-  - do: Crafting/BasicSmallBirdCatcher
-    name: more bird traps
-    for: 10m
-    until: {have: {Basic Small Bird Catcher: 100}}
-  - do: Hunting/BluetailBird
-    for: 2h
-    until: {have: {Mantalyme Herb Seed: 6}}
+    name: greentails, 200 traps
+    for: 3h
 
-  # Woodcutting 39 (the fort gate). Teak from 35: 100 logs go into the first brazier, with 100 Ambervine Leaves.
-  - do: Woodcutting/WillowTree
-    for: 1h
-    until: {level: {Woodcutting: 35}}
-  - do: Woodcutting/TeakTree
+  # Then fish until Farming 15, for the 100,000 gold a tree plot costs. Rapid Runs (Fishing 39) pays about 13,900 an
+  # hour, Pier Walk 10,900.
+  - do: Fishing/RapidRuns
+    name: fish until Farming 15
+    for: 16h
+    until: {level: {Farming: 15}}
+  - {run: sell, with: {item: Raw Pike, quantity: all}, name: sell the pike, if_fails: skip}
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: sell the salmon, if_fails: skip}
+  - {run: sell, with: {item: Raw Trout, quantity: all}, name: sell the trout, if_fails: skip}
+  - {run: sell, with: {item: Raw Perch, quantity: all}, name: sell the perch, if_fails: skip}
+  - {run: farm_do, with: {do: buy, plot: Tree1}, name: tree plot, if_fails: skip}
+  - do: Fishing/RapidRuns
+    name: fish for the tree plot
     for: 2h
-    until: {level: {Woodcutting: 39}}
-  - do: Woodcutting/AmbervineBush
-    for: 10m
-    until: {have: {Ambervine Leaf: 100}}
-
-  # Firemaking 39 (the braziers): Oak to 25, Willow to 35, Teak to 39.
-  - do: Woodcutting/OakTree
-    name: oak to burn
-    for: 45m
-    until: {have: {Oak Log: 370}}
-  - do: Firemaking/OakLog
-    for: 1h
-    until: {level: {Firemaking: 25}}
-  - do: Woodcutting/WillowTree
-    name: willow to burn
-    for: 30m
-    until: {have: {Willow Log: 445}}
-  - do: Firemaking/WillowLog
-    for: 90m
-    until: {level: {Firemaking: 35}}
-  - do: Woodcutting/TeakTree
-    name: teak to burn, and 100 to keep
-    for: 45m
-    until: {have: {Teak Log: 350}}
-  - do: Firemaking/TeakLog
-    for: 1h
-    until: {level: {Firemaking: 39}}
-
-  # Then fish, for the gold a tree plot costs (100,000, from Farming 15). The second herb plot opens at Farming 10.
-  - {run: select_bait, with: {item: Basic Bait}, name: bait, if_fails: skip}
-  - {run: farm_do, with: {do: buy, plot: Herb2}, name: second herb plot, if_fails: skip}
-  - do: Fishing/PierWalk
-    for: 2h
-  - {run: farm_do, with: {do: buy, plot: Herb2}, name: "second herb plot, try 2", if_fails: skip}
-  - do: Fishing/PierWalk
-    for: 2h
-  - {run: farm_do, with: {do: buy, plot: Herb2}, name: "second herb plot, try 3", if_fails: skip}
-  - do: Fishing/PierWalk
-    for: 6h
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 2", if_fails: skip}
+  - {run: farm_do, with: {do: buy, plot: Tree1}, name: "tree plot, try 2", if_fails: skip}
+  - do: Fishing/RapidRuns
+    name: fish on
+    for: 8h
