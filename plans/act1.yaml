@@ -1,110 +1,96 @@
 character: Insubordinate
-goal: Act 1, quest 6 (quests 1 to 5 are claimed), Dungeon Breakout
+goal: Act 1, quests 7 and 8 (quests 1 to 6 are claimed). Seeds and farm plots first, then the levels both quests need
 safety:
   min_health: 50
 upkeep:
   farm:
-    # Best Farming XP per hour first. Quest 7 can use Strawberries (level 21), quest 8 needs 200 Sourweed (level 15)
-    # and 200 Mantalyme (level 25), 100 to a harvest.
+    # Farming 25 sets the pace of Act 1: quest 8 burns 200 Mantalyme (level 25) and 200 Sourweed (level 15), 100 to a
+    # harvest. Quest 7 needs Strawberries (level 21) for its cakes. The best Farming XP per hour comes first; an Oak
+    # Tree gives 799 XP in 8 hours, a bed of Onions 49 in 2.
+    # Pests take a fifth of a Mantalyme harvest. Fertiliser adds 30%: keep the 7 in the bank for the two Mantalyme beds
+    # (set `compost: Fertiliser` shortly before Farming 25), so that 2 harvests are enough and not 3.
     plant:
       Allotments: [Strawberry, Lettuce, Onion, Potato]
       Herbs: [MantalymeHerb, SourweedHerb, PenrilHerb]
+      Trees: [OakTree]
   ranch:
-    # Wool for rope. The pen on Land1 has room for 2.
     animals: {Sheep: 2}
     keep_gold: 1000
 steps:
-  # Quest 6, Dungeon Breakout: 1) hand in 10 Silver Bars, 2) cut the wall, make the Reinforced Woodcutter's Axe
-  # (25 Steel Bars, 25 Willow Logs, 25 Thornback Lizard Spikes) and cut the wall again with it.
-  # (Done: started, which also handed in the silver.)
-  - do: Woodcutting/FortressWall1
-    for: 10m
-    if_fails: pause
-    until: {have: {Willow Log: 20}}
+  # Farm: a third allotment, and seeds from the nests and survey finds in the bank.
+  - {run: farm_do, with: {do: buy, plot: Allotment3}, name: buy a third allotment, if_fails: skip}
+  - {run: buy, with: {id: BankSpaceFishing1}, name: buy 20 bank slots, if_fails: skip}
+  - {run: open, with: {item: Bird Nest, quantity: all}, name: open the bird nests, if_fails: skip}
+  - {run: open, with: {item: Small Survey Findings, quantity: all}, name: open the survey findings, if_fails: skip}
 
-  # Traps. An animal takes about 2 or 3 of them. 3 String to a trap, 50 for the axe binding.
+  # Herb seeds from birds, 1 in 5 catches each: Greentail drops Penril and Sourweed, Bluetail (Hunting 25) Mantalyme.
+  # A trap is 1 Oak Log, 3 String (1 Flax) and 4 Feathers; a catch takes 2 or 3.
   - do: Woodcutting/FlaxBush
-    for: 30m
-    until: {have: {Flax: 126}}
-  - do: Woodcutting/OakTree
     for: 20m
-    until: {have: {Oak Log: 30}}
+    until: {have: {Flax: 250}}
   - do: Crafting/String
-    for: 15m
-    until: {have: {String: 378}}
-  - {run: buy, with: {id: BasicAxeBinding}, name: buy the axe binding, if_fails: skip}
-  - do: Crafting/BasicSnare
-    for: 10m
-    until: {have: {Basic Snare: 85}}
+    for: 20m
+    until: {have: {String: 750}}
   - do: Crafting/BasicSmallBirdCatcher
-    for: 5m
-    until: {have: {Basic Small Bird Catcher: 28}}
-  - do: Crafting/Rope
-    for: 2m
-    until: {have: {Rope: 10}}
-  - do: Crafting/BasicNet
-    for: 5m
-    until: {have: {Basic Net: 10}}
-
-  # Hunting 23, the best XP per hour at each level. The birds also drop the herb seeds that quest 8 needs.
-  - do: Hunting/WildChicken
-    for: 1h
-    until: {level: {Hunting: 5}}
-  - do: Hunting/WildCow
-    for: 1h
-    until: {level: {Hunting: 10}}
-  - do: Hunting/GreentailBird
-    for: 1h
-    until: {level: {Hunting: 15}}
-  - do: Hunting/WildCow
-    name: cows if the bird traps ran out
-    for: 1h
-    until: {level: {Hunting: 15}}
-  - {run: farm_do, with: {do: buy, plot: Herb1}, name: buy a herb plot, if_fails: skip}
-  - do: Hunting/BushlandRabbit
-    for: 2h
-    until: {level: {Hunting: 23}}
-
-  # In case the snares ran out before level 23.
-  - do: Woodcutting/FlaxBush
-    name: flax for more snares
     for: 15m
-    until: {level: {Hunting: 23}, have: {Flax: 30}}
-  - do: Crafting/String
-    name: string for more snares
-    for: 5m
-    until: {level: {Hunting: 23}, have: {String: 90}}
-  - do: Crafting/BasicSnare
-    name: more snares
-    for: 5m
-    until: {level: {Hunting: 23}, have: {Basic Snare: 30}}
-  - do: Hunting/BushlandRabbit
-    name: the last rabbits
-    for: 1h
-    until: {level: {Hunting: 23}}
-
-  - do: Hunting/ThornbackLizard
-    for: 1h
-    if_fails: pause
-    until: {have: {Thornback Lizard Spike: 25}}
-
-  # The axe, and the second cut.
-  - do: Woodcutting/WillowTree
-    name: willow for the axe
+    until: {have: {Basic Small Bird Catcher: 150}}
+  - do: Hunting/GreentailBird
+    for: 2h
+    until: {have: {Sourweed Herb Seed: 14}}
+  - do: Woodcutting/OakTree
+    name: oak for the second traps
     for: 10m
-    until: {have: {Willow Log: 25}}
-  - do: Smithing/ReinforcedWoodcuttersAxe
-    for: 5m
-    if_fails: pause
-    until: {have: {Reinforced Woodcutter's Axe: 1}}
-  - {run: equip, with: {item: Reinforced Woodcutter's Axe}, name: axe on the toolbelt}
-  - do: Woodcutting/FortressWall2
+    until: {have: {Oak Log: 100}}
+  - do: Crafting/BasicSmallBirdCatcher
+    name: more bird traps
     for: 10m
-    if_fails: pause
-    until: {quest: MQ6/2}
-  - {run: quest_do, with: {quest: MQ6}, name: q6 claim}
-  - {run: buy, with: {id: OakAxeHandle}, name: buy the oak axe handle, if_fails: skip}
+    until: {have: {Basic Small Bird Catcher: 100}}
+  - do: Hunting/BluetailBird
+    for: 2h
+    until: {have: {Mantalyme Herb Seed: 6}}
 
-  # Until quest 7 is planned: Woodcutting 39 and logs for Firemaking 30 and 39 are needed next.
+  # Woodcutting 39 (the fort gate). Teak from 35: 100 logs go into the first brazier, with 100 Ambervine Leaves.
   - do: Woodcutting/WillowTree
+    for: 1h
+    until: {level: {Woodcutting: 35}}
+  - do: Woodcutting/TeakTree
+    for: 2h
+    until: {level: {Woodcutting: 39}}
+  - do: Woodcutting/AmbervineBush
+    for: 10m
+    until: {have: {Ambervine Leaf: 100}}
+
+  # Firemaking 39 (the braziers): Oak to 25, Willow to 35, Teak to 39.
+  - do: Woodcutting/OakTree
+    name: oak to burn
+    for: 45m
+    until: {have: {Oak Log: 370}}
+  - do: Firemaking/OakLog
+    for: 1h
+    until: {level: {Firemaking: 25}}
+  - do: Woodcutting/WillowTree
+    name: willow to burn
+    for: 30m
+    until: {have: {Willow Log: 445}}
+  - do: Firemaking/WillowLog
+    for: 90m
+    until: {level: {Firemaking: 35}}
+  - do: Woodcutting/TeakTree
+    name: teak to burn, and 100 to keep
+    for: 45m
+    until: {have: {Teak Log: 350}}
+  - do: Firemaking/TeakLog
+    for: 1h
+    until: {level: {Firemaking: 39}}
+
+  # Then fish, for the gold a tree plot costs (100,000, from Farming 15). The second herb plot opens at Farming 10.
+  - {run: select_bait, with: {item: Basic Bait}, name: bait, if_fails: skip}
+  - {run: farm_do, with: {do: buy, plot: Herb2}, name: second herb plot, if_fails: skip}
+  - do: Fishing/PierWalk
+    for: 2h
+  - {run: farm_do, with: {do: buy, plot: Herb2}, name: "second herb plot, try 2", if_fails: skip}
+  - do: Fishing/PierWalk
+    for: 2h
+  - {run: farm_do, with: {do: buy, plot: Herb2}, name: "second herb plot, try 3", if_fails: skip}
+  - do: Fishing/PierWalk
     for: 6h
