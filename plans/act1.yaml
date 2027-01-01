@@ -18,12 +18,11 @@ upkeep:
   ranch:
     animals: {Sheep: 2}
     keep_gold: 1000
+  # The bank was at 159 of 160, and the Mantalyme needs a slot of its own. 20 more slots cost 5,000 gold.
+  upgrades:
+    buy: [BankSpaceFiremaking1]
+    keep_gold: 1000
 steps:
-  # The platebody takes Smithing 35. The first try ran out of time 861 experience short: a sword gives 59.
-  - {do: Smithing/Steel2HSword, name: the rest of Smithing 35, for: 15m, until: {level: {Smithing: 35}}}
-  - {do: Smithing/SteelPlatebody, name: steel platebody, for: 2m, until: {have: {Steel Platebody: 1}}}
-  - {run: equip, with: {item: Steel Platebody}, name: wear the steel platebody, if_fails: skip}
-
   # Trout is the food for the bosses, the salmon pays for things. Nothing here can hurt the character.
   - {do: Fishing/RapidRuns, name: fish for the bosses, for: 3h}
   - {do: Cooking/Trout, name: cook the trout, for: 30m, if_fails: skip}
