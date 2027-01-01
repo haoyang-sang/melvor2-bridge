@@ -2,5 +2,5 @@ namespace MelvorBridge;
 
 public static class BridgeInfo
 {
-    public const string Version = "0.4.1";
+    public const string Version = "0.4.2";
 }

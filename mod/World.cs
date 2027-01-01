@@ -150,9 +150,14 @@ public sealed class World(Game game)
         if (Find<AgilityEntity>() is { } ag)
             foreach (var (course, active) in ag.Action.Courses)
                 yield return new("Agility", course.LocalId, $"{course.DisplayName}", ag.Action,
-                    () => active.SelectedPath != null && course.Requirements.AreMet && Met(course.DisplayRequirements)
+                    () => active.ActivePaths.Count > 0 && course.Requirements.AreMet && Met(course.DisplayRequirements)
                         && Met(course.Location.Requirements) && Met(course.Location.DisplayRequirements),
-                    () => ReferenceEquals(ag.Action.CurrentCourse, active), () => ag.Action.SelectCourse(active))
+                    () => ReferenceEquals(ag.Action.CurrentCourse, active), () =>
+                    {
+                        // A course that was never opened has no route yet; the game asks for one first. Take its first one.
+                        if (active.SelectedPath == null) active.SelectPath(active.ActivePaths.Values.First());
+                        ag.Action.SelectCourse(active);
+                    })
                     { Costs = course.EntryCost, Details = new { pathChosen = active.SelectedPath != null } };
 
         if (Find<AstrologyEntity>() is { } astro)

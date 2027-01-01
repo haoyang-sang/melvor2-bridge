@@ -2,4 +2,4 @@
 from .client import BridgeError, Client
 
 __all__ = ["BridgeError", "Client"]
-__version__ = "0.4.1"
+__version__ = "0.4.2"
