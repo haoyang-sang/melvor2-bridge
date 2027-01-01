@@ -8,12 +8,11 @@ upkeep:
     # harvest. Quest 7 needs Strawberries (level 21) for its cakes. The best Farming XP per hour comes first; an Oak
     # Tree gives 799 XP in 8 hours, a bed of Onions 49 in 2.
     # Pests take a fifth of a Mantalyme harvest. Fertiliser adds 30%, so that the 2 beds there are seeds for are enough.
-    # There are 1,500 Sourweed in the bank, so the herb beds are kept free for Mantalyme: it is planted the moment
-    # Farming reaches 25.
+    # All three beds got Mantalyme at 14:48 on 1 January, ripe at 18:48. Its seeds are used up; Sourweed comes after it.
     compost: Fertiliser
     plant:
       Allotments: [Strawberry, Lettuce, Onion, Potato]
-      Herbs: [MantalymeHerb]
+      Herbs: [MantalymeHerb, SourweedHerb, PenrilHerb]
       Trees: [OakTree]
       Compost Bins: [Compost]   # 200 Onions make 15 Compost in 24 hours
   ranch:
