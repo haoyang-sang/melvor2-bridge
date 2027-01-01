@@ -23,48 +23,41 @@ upkeep:
     buy: [Tree1, Herb3, WillowFishingPole]
     keep_gold: 1000
 steps:
-
-  # Supplies. Runes for Magic (also Runecrafting), string and leather, and prayer points.
-  # 30 big bones are kept: quest 8 wants 10.
-  - {run: buy, with: {id: BankSpaceRunecrafting1}, name: 20 more bank slots, if_fails: skip}
-  - {run: bury, with: {item: Big Bone, quantity: 750}, name: bury the big bones, if_fails: skip}
-  - {do: Mining/RuneEssence, name: mine rune essence, for: 45m, until: {have: {Rune Essence: 1350}}}
-  - {do: Runecrafting/MindRune, name: mind runes, for: 40m, until: {have: {Mind Rune: 880}}}
-  - {do: Runecrafting/AirRune, name: air runes, for: 10m, until: {have: {Air Rune: 350}}}
-  - {do: Runecrafting/WaterRune, name: water runes, for: 20m, until: {have: {Water Rune: 620}}}
-  - {do: Smithing/MoltenGlass, name: glass for two wands, for: 2m, until: {have: {Molten Glass: 6}}}
-  - {do: Crafting/UnpoweredOrb, name: two orbs, for: 2m, until: {have: {Unpowered Orb: 2}}}
-  - {do: Runecrafting/WaterWand, name: a water wand, for: 2m, until: {have: {Water Wand: 1}}}
-  - {do: Runecrafting/EarthWand, name: an earth wand, for: 2m, until: {have: {Earth Wand: 1}}}
-  - {do: Woodcutting/FlaxBush, name: flax for string, for: 10m, until: {have: {Flax: 55}}}
-  - {do: Crafting/String, name: string, for: 5m, until: {have: {String: 155}}}
-  - {do: Crafting/LeatherBody, name: a leather body, for: 1m, until: {have: {Leather Body: 1}}}
-
-  # Every skill to 10. Metal armour spoils bows and spells, so leather from here on.
-  - {run: equip, with: {item: Leather Body}, name: wear the leather body, if_fails: skip}
-  - {run: equip, with: {item: Leather Cowl}, name: wear the leather cowl, if_fails: skip}
-  - {run: equip, with: {item: Leather Chaps}, name: wear the leather chaps, if_fails: skip}
-  - {run: equip, with: {item: Leather Vambraces}, name: wear the leather vambraces, if_fails: skip}
-  - {run: equip, with: {item: Leather Boots}, name: wear the leather boots, if_fails: skip}
-  - {run: prayer, with: {id: Guard, enabled: true}, name: pray during fights, if_fails: skip}
-  - {run: equip, with: {item: Air Wand}, name: air wand}
-  - {run: spell, with: {id: AirStrike}, name: air strike}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to 5, for: 40m, until: {level: {Magic: 5}}}
-  - {run: equip, with: {item: Water Wand}, name: water wand, if_fails: skip}
-  - {run: spell, with: {id: WaterStrike}, name: water strike, if_fails: skip}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to 10, for: 1h, until: {level: {Magic: 10}}}
-  - {do: Thieving/Thug, name: Thieving to 12, for: 30m, until: {level: {Thieving: 12}}}
-  - {do: Astrology/Deedree, name: Astrology to 10, for: 15m, until: {level: {Astrology: 10}}}
-  - {do: Beastcrafting/FurCamoHat, name: Beastcrafting to 8, for: 10m, until: {level: {Beastcrafting: 8}}}
-  - {do: Beastcrafting/FurCamoBody, name: Beastcrafting to 10, for: 10m, until: {level: {Beastcrafting: 10}}}
   - {do: Agility/Climb1, name: Agility to 10, for: 1h, until: {level: {Agility: 10}}}
 
+  # Food first: 58 sardines were left. Cooking both fish also takes Cooking past 27.
+  - {do: Cooking/Trout, name: cook the trout, for: 30m}
+  - {do: Cooking/Mackerel, name: cook the mackerel, for: 30m, if_fails: skip}
+  - {run: select_food, with: {item: Mackerel, for: Agility}, name: mackerel for agility, if_fails: skip}
+  - {run: select_food, with: {item: Mackerel, for: Thieving}, name: mackerel for thieving, if_fails: skip}
+  - {run: select_food, with: {item: Trout, for: Combat}, name: trout for the fights}
+
+  # Magic to 10. Water Strike needs Magic 5 and Earth Strike 10. The Offensive stance trains Magic alone, and the
+  # shield costs 15 accuracy.
+  - {do: Mining/RuneEssence, name: essence for more runes, for: 15m, until: {have: {Rune Essence: 250}}}
+  - {do: Runecrafting/AirRune, name: more air runes, for: 5m, until: {have: {Air Rune: 60}}}
+  - {do: Runecrafting/MindRune, name: more mind runes, for: 15m, until: {have: {Mind Rune: 700}}}
+  - {run: bury, with: {item: Big Bone, quantity: 60}, name: bury 60 big bones, if_fails: skip}
+  - {run: unequip, with: {slot: Offhand}, name: shield off, if_fails: skip}
+  - {run: equip, with: {item: Basic Wizard Hat}, name: wizard hat, if_fails: skip}
+  - {run: equip, with: {item: Air Wand}, name: air wand again}
+  - {run: select_stance, with: {stance: Offensive}, name: wand trains magic only}
+  - {run: spell, with: {id: AirStrike}, name: air strike again}
+  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to level 5, for: 15m, until: {level: {Magic: 5}}}
+  - {run: equip, with: {item: Water Wand}, name: water wand again}
+  - {run: spell, with: {id: WaterStrike}, name: water strike again}
+  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to level 10, for: 40m, until: {level: {Magic: 10}}}
+  - {do: Beastcrafting/FurCamoLegs, name: Beastcrafting to level 8, for: 5m, until: {level: {Beastcrafting: 8}}}
+  - {do: Beastcrafting/FurCamoBody, name: Beastcrafting with the last fur, for: 8m, until: {level: {Beastcrafting: 10}}}
+  - {do: Beastcrafting/BoneCasing, name: Beastcrafting to level 10, for: 10m, until: {level: {Beastcrafting: 10}}}
+
   # Every skill to 15. The Cooking Stall also has the cake bases for quest 7.
-  - {run: select_food, with: {item: Trout, for: Combat}, name: trout for the fights, if_fails: skip}
-  - {run: equip, with: {item: Earth Wand}, name: earth wand, if_fails: skip}
-  - {run: spell, with: {id: EarthStrike}, name: earth strike, if_fails: skip}
+  - {run: equip, with: {item: Earth Wand}, name: earth wand}
+  - {run: spell, with: {id: EarthStrike}, name: earth strike}
   - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to 15, for: 45m, until: {level: {Magic: 15}}}
+  - {run: equip, with: {item: Leather Cowl}, name: leather cowl again, if_fails: skip}
   - {run: equip, with: {item: Normal Bow}, name: bow}
+  - {run: select_stance, with: {stance: Accurate}, name: bow trains ranged only}
   - {run: equip, with: {item: Stone Arrows}, name: stone arrows, if_fails: skip}
   - {do: Combat/CorruptedFarmlands/GiantChicken, name: Ranged to 15, for: 25m, until: {level: {Ranged: 15}}}
   - {run: equip, with: {item: Iron 2H Sword}, name: sword}
@@ -106,8 +99,7 @@ steps:
   - {do: Herblore/WoodcuttingPotionP1A, name: Herblore to 15, for: 1h15m, until: {level: {Herblore: 15}}}
   - {do: Herblore/FiremakingPotionP1A, name: Herblore to 20, for: 30m, until: {level: {Herblore: 20}}}
 
-  # Then the next lowest: Smithing and Cooking to 30. The trout is food for the bosses.
-  - {do: Cooking/Trout, name: cook the trout, for: 30m}
+  # Then the next lowest: Smithing to 30.
   - {do: Mining/IronOre, name: iron ore, for: 30m, until: {have: {Iron Ore: 200}}}
   - {do: Smithing/SteelBar, name: steel bars, for: 15m, until: {have: {Steel Bar: 200}}}
   - {do: Smithing/SteelDagger, name: Smithing to 27, for: 15m, until: {level: {Smithing: 27}}}

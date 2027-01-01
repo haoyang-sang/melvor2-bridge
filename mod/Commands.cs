@@ -529,8 +529,9 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
     {
         var s = Named(w.Combat.MagicSpells.ActiveSpells.Values, x => x.Data.LocalId, id, "spell");
         if (!s.IsAvailable) throw Refused("That spell is not available");
+        // The game ignores a spell whose level is not reached, without a word. It has to be seen to take it.
         w.Combat.MagicSpells.SelectSpell(s.Data);
-        return new { spell = s.Data.LocalId };
+        return w.Combat.MagicSpells.SelectedSpell?.Data == s.Data ? new { spell = s.Data.LocalId } : throw Refused($"The game did not take {s.Data.LocalId}: its Magic level is not reached yet");
     }
 
     static Item BaitItem(World w, Args a) => FindItem(w, a.Need("item")) is var item && w.Entity<FishingEntity>().BaitComponent.BaitItems.Contains(item)
