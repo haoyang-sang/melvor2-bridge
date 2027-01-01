@@ -1,5 +1,5 @@
 character: Insubordinate
-goal: Level the lowest skills evenly (all to 10, then 15, then 20) until the strawberries are ripe, then bake the cakes of quest 7
+goal: "Cakes for quest 7, Herblore and Fletching to 20, then Attack and Defence to 35 for the two bosses"
 safety:
   min_health: 50
 upkeep:
@@ -23,96 +23,62 @@ upkeep:
     buy: [Tree1, Herb3, WillowFishingPole]
     keep_gold: 1000
 steps:
-  - {do: Agility/Climb1, name: Agility to 10, for: 1h, until: {level: {Agility: 10}}}
-
-  # Food first: 58 sardines were left. Cooking both fish also takes Cooking past 27.
-  - {do: Cooking/Trout, name: cook the trout, for: 30m}
-  - {do: Cooking/Mackerel, name: cook the mackerel, for: 30m, if_fails: skip}
-  - {run: select_food, with: {item: Mackerel, for: Agility}, name: mackerel for agility, if_fails: skip}
-  - {run: select_food, with: {item: Mackerel, for: Thieving}, name: mackerel for thieving, if_fails: skip}
-  - {run: select_food, with: {item: Trout, for: Combat}, name: trout for the fights}
-
-  # Magic to 10. Water Strike needs Magic 5 and Earth Strike 10. The Offensive stance trains Magic alone, and the
-  # shield costs 15 accuracy.
-  - {do: Mining/RuneEssence, name: essence for more runes, for: 15m, until: {have: {Rune Essence: 250}}}
-  - {do: Runecrafting/AirRune, name: more air runes, for: 5m, until: {have: {Air Rune: 60}}}
-  - {do: Runecrafting/MindRune, name: more mind runes, for: 15m, until: {have: {Mind Rune: 700}}}
-  - {run: bury, with: {item: Big Bone, quantity: 60}, name: bury 60 big bones, if_fails: skip}
-  - {run: unequip, with: {slot: Offhand}, name: shield off, if_fails: skip}
-  - {run: equip, with: {item: Basic Wizard Hat}, name: wizard hat, if_fails: skip}
-  - {run: equip, with: {item: Air Wand}, name: air wand again}
-  - {run: select_stance, with: {stance: Offensive}, name: wand trains magic only}
-  - {run: spell, with: {id: AirStrike}, name: air strike again}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to level 5, for: 15m, until: {level: {Magic: 5}}}
-  - {run: equip, with: {item: Water Wand}, name: water wand again}
-  - {run: spell, with: {id: WaterStrike}, name: water strike again}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to level 10, for: 40m, until: {level: {Magic: 10}}}
-  - {do: Beastcrafting/FurCamoLegs, name: Beastcrafting to level 8, for: 5m, until: {level: {Beastcrafting: 8}}}
-  - {do: Beastcrafting/FurCamoBody, name: Beastcrafting with the last fur, for: 8m, until: {level: {Beastcrafting: 10}}}
-  - {do: Beastcrafting/BoneCasing, name: Beastcrafting to level 10, for: 10m, until: {level: {Beastcrafting: 10}}}
-
-  # Every skill to 15. The Cooking Stall also has the cake bases for quest 7.
-  - {run: equip, with: {item: Earth Wand}, name: earth wand}
-  - {run: spell, with: {id: EarthStrike}, name: earth strike}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to 15, for: 45m, until: {level: {Magic: 15}}}
-  - {run: equip, with: {item: Leather Cowl}, name: leather cowl again, if_fails: skip}
-  - {run: equip, with: {item: Normal Bow}, name: bow}
-  - {run: select_stance, with: {stance: Accurate}, name: bow trains ranged only}
-  - {run: equip, with: {item: Stone Arrows}, name: stone arrows, if_fails: skip}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Ranged to 15, for: 25m, until: {level: {Ranged: 15}}}
-  - {run: equip, with: {item: Iron 2H Sword}, name: sword}
-  - {run: select_stance, with: {stance: Block}, name: sword blocks}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Defence to 15, for: 30m, until: {level: {Defence: 15}}}
-  - {do: Thieving/CookingStall, name: steal cake bases, for: 1h, until: {have: {Cake Base: 6}}}
-  - {do: Thieving/Thug, name: Thieving to 15, for: 30m, until: {level: {Thieving: 15}}}
-  - {do: Agility/Climb1, name: Agility to 10 if it is not there yet, for: 1h, until: {level: {Agility: 10}}}
-  - {do: Agility/Climb3, name: Agility to 15, for: 45m, until: {level: {Agility: 15}}}
-  - {do: Astrology/Terra, name: Astrology to 15, for: 20m, until: {level: {Astrology: 15}}}
-  - {do: Beastcrafting/BoneCasing, name: Beastcrafting to 15, for: 30m, until: {level: {Beastcrafting: 15}}}
-  - {do: Smithing/CopperBar, name: copper bars, for: 5m, until: {have: {Copper Bar: 50}}}
-  - {do: Smithing/CopperArrowtips, name: copper arrowtips, for: 5m, until: {have: {Copper Arrowtips: 500}}}
-  - {do: Fletching/ArrowShaft, name: arrow shafts, for: 5m, until: {have: {Arrow Shaft: 500}}}
-  - {do: Fletching/HeadlessArrows, name: headless arrows, for: 5m, until: {have: {Headless Arrows: 500}}}
-  - {do: Fletching/CopperArrows, name: Fletching to 15, for: 20m, until: {have: {Copper Arrows: 480}}}
-
-  # Every skill to 20. What can hurt comes first, so that the small hours are safe.
-  - {run: equip, with: {item: Normal Bow}, name: bow again}
-  - {run: equip, with: {item: Copper Arrows}, name: copper arrows, if_fails: skip}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Ranged to 20, for: 45m, until: {level: {Ranged: 20}}}
-  - {run: equip, with: {item: Iron 2H Sword}, name: sword again}
-  - {run: select_stance, with: {stance: Block}, name: sword blocks again}
-  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Defence to 20, for: 45m, until: {level: {Defence: 20}}}
-  - {do: Thieving/ThugChief, name: Thieving to 17, for: 20m, until: {level: {Thieving: 17}}}
-  - {do: Thieving/Craftsman, name: steal sand for vials, for: 45m, until: {have: {Bucket of Sand: 95}}}
-  - {do: Thieving/Craftsman, name: Thieving to 20, for: 30m, until: {level: {Thieving: 20}}}
-  - {do: Agility/Climb3, name: Agility to 20, for: 1h, until: {level: {Agility: 20}}}
-  - {do: Astrology/Terra, name: Astrology to 20, for: 30m, until: {level: {Astrology: 20}}}
-  - {do: Beastcrafting/BoneCasing, name: Beastcrafting to 20, for: 45m, until: {level: {Beastcrafting: 20}}}
-  - {do: Smithing/IronArrowtips, name: iron arrowtips, for: 5m, until: {have: {Iron Arrowtips: 1000}}}
-  - {do: Fletching/ArrowShaft, name: more arrow shafts, for: 5m, until: {have: {Arrow Shaft: 1000}}}
-  - {do: Fletching/HeadlessArrows, name: more headless arrows, for: 10m, until: {have: {Headless Arrows: 1000}}}
-  - {do: Fletching/IronArrows, name: Fletching to 20, for: 20m, until: {level: {Fletching: 20}}}
-
-  # Herblore had to wait for vials: glass comes from sand, and sand from the Craftsman.
-  - {do: Smithing/MoltenGlass, name: glass for vials, for: 10m, until: {have: {Molten Glass: 100}}}
-  - {do: Crafting/EmptyVial, name: vials, for: 5m, until: {have: {EmptyVial: 1000}}}
-  - {do: Herblore/WoodcuttingPotionP1A, name: Herblore to 15, for: 1h15m, until: {level: {Herblore: 15}}}
-  - {do: Herblore/FiremakingPotionP1A, name: Herblore to 20, for: 30m, until: {level: {Herblore: 20}}}
-
-  # Then the next lowest: Smithing to 30.
-  - {do: Mining/IronOre, name: iron ore, for: 30m, until: {have: {Iron Ore: 200}}}
-  - {do: Smithing/SteelBar, name: steel bars, for: 15m, until: {have: {Steel Bar: 200}}}
+  # Steel for a boss weapon, until the strawberries are ripe (a little after 6:10).
+  - {do: Mining/IronOre, name: iron ore, for: 30m, until: {have: {Iron Ore: 300}}}
+  - {do: Smithing/SteelBar, name: steel bars, for: 20m, until: {have: {Steel Bar: 300}}}
   - {do: Smithing/SteelDagger, name: Smithing to 27, for: 15m, until: {level: {Smithing: 27}}}
-  - {do: Smithing/SteelScimitar, name: Smithing to 30, for: 15m, until: {level: {Smithing: 30}}}
-  - {do: Astrology/Ameria, name: Astrology to 25, for: 40m, until: {level: {Astrology: 25}}}
+  - {do: Smithing/SteelScimitar, name: Smithing to 31, for: 30m, until: {level: {Smithing: 31}}}
 
-  # Fish until the strawberries are in the bank. Then the cakes, and the first step of quest 7.
-  - {do: Fishing/RapidRuns, name: fish until the strawberries are ripe, for: 12h, until: {have: {Strawberry: 40}}}
+  # The cakes, and the first step of quest 7.
+  - {do: Fishing/RapidRuns, name: fish until the strawberries are ripe, for: 2h, until: {have: {Strawberry: 40}}}
   - {do: Cooking/StrawberryCake, name: five strawberry cakes, for: 5m, until: {have: {Strawberry Cake: 5}}}
-  - {run: quest_do, with: {quest: MQ7}, name: start quest 7 with the cakes, if_fails: skip}
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 1", if_fails: skip}
-  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 1", if_fails: skip}
+  - {run: quest_do, with: {quest: MQ7}, name: hand in the cakes, if_fails: skip}
+
+  # Herblore ran out of sticks at 9. The mining potion takes clay instead; from 15 the firemaking potion takes ash.
+  - {do: Mining/Clay, name: clay for potions, for: 20m, until: {have: {Clay: 430}}}
+  - {do: Herblore/MiningPotionP1A, name: Herblore to level 15, for: 35m, until: {level: {Herblore: 15}}}
+  - {do: Herblore/FiremakingPotionP1A, name: Herblore to level 20, for: 35m, until: {level: {Herblore: 20}}}
+  - {do: Smithing/IronArrowtips, name: last arrowtips, for: 5m, until: {have: {Iron Arrowtips: 160}}}
+  - {do: Fletching/IronArrows, name: Fletching to level 20, for: 10m, until: {level: {Fletching: 20}}}
+  - {do: Astrology/Terra, name: Astrology to 25, for: 45m, until: {level: {Astrology: 25}}}
+
+  # Attack and Defence to 35 for the bosses. Scarecrows hit for 21 at most and drop herb seeds.
+  - {do: Smithing/IronPlatebody, name: iron platebody, for: 2m, until: {have: {Iron Platebody: 1}}}
+  - {do: Smithing/IronPlatelegs, name: iron platelegs, for: 2m, until: {have: {Iron Platelegs: 1}}}
+  - {do: Smithing/SteelHelmet, name: steel helmet, for: 2m, until: {have: {Steel Helmet: 1}}}
+  - {do: Smithing/SteelGloves, name: steel gloves, for: 2m, until: {have: {Steel Gloves: 1}}}
+  - {do: Smithing/SteelBoots, name: steel boots, for: 2m, until: {have: {Steel Boots: 1}}}
+  - {do: Smithing/SteelDagger, name: a steel dagger, for: 2m, until: {have: {Steel Dagger: 1}}}
+  - {do: Smithing/SteelDefender, name: steel defender, for: 2m, until: {have: {Steel Defender: 1}}}
+  - {do: Smithing/Steel2HSword, name: steel 2H sword, for: 2m, until: {have: {Steel 2H Sword: 1}}}
+  - {do: Smithing/SteelMallet, name: steel mallet, for: 2m, until: {have: {Steel Mallet: 1}}}
+  - {do: Smithing/IronHelmet, name: iron helmet, for: 2m, until: {have: {Iron Helmet: 1}}}
+  - {do: Smithing/IronGloves, name: iron gloves, for: 2m, until: {have: {Iron Gloves: 1}}}
+  - {do: Smithing/IronBoots, name: iron boots, for: 2m, until: {have: {Iron Boots: 1}}}
+  - {run: equip, with: {item: Iron Platebody}, name: wear the iron platebody, if_fails: skip}
+  - {run: equip, with: {item: Iron Platelegs}, name: wear the iron platelegs, if_fails: skip}
+  - {run: equip, with: {item: Iron Helmet}, name: wear the iron helmet, if_fails: skip}
+  - {run: equip, with: {item: Iron Gloves}, name: wear the iron gloves, if_fails: skip}
+  - {run: equip, with: {item: Iron Boots}, name: wear the iron boots, if_fails: skip}
+  - {run: bury, with: {item: Big Bone, quantity: 400}, name: bury 400 big bones, if_fails: skip}
+  - {run: equip, with: {item: Iron Dagger}, name: iron dagger}
+  - {run: equip, with: {item: Copper Defender}, name: defender in the other hand, if_fails: skip}
+  - {run: select_stance, with: {stance: Stab}, name: dagger trains attack}
+  - {do: Combat/CorruptedFarmlands/Scarecrow, name: Attack to 30, for: 1h15m, until: {level: {Attack: 30}}}
+  - {run: equip, with: {item: Steel 2H Sword}, name: steel sword}
+  - {run: select_stance, with: {stance: Block}, name: steel sword trains defence}
+  - {do: Combat/CorruptedFarmlands/Scarecrow, name: Defence to 30, for: 1h15m, until: {level: {Defence: 30}}}
+  - {run: equip, with: {item: Steel Helmet}, name: wear the steel helmet, if_fails: skip}
+  - {run: equip, with: {item: Steel Gloves}, name: wear the steel gloves, if_fails: skip}
+  - {run: equip, with: {item: Steel Boots}, name: wear the steel boots, if_fails: skip}
+  - {do: Combat/CorruptedFarmlands/Scarecrow, name: Defence to 35, for: 1h15m, until: {level: {Defence: 35}}}
+  - {run: equip, with: {item: Steel Dagger}, name: steel dagger}
+  - {run: equip, with: {item: Steel Defender}, name: steel defender in the other hand, if_fails: skip}
+  - {run: select_stance, with: {stance: Stab}, name: steel dagger trains attack}
+  - {do: Combat/CorruptedFarmlands/Scarecrow, name: Attack to 35, for: 1h15m, until: {level: {Attack: 35}}}
+
+  # The bosses are not in this plan. Fish until they are: salmon for gold, trout to eat.
   - {do: Fishing/RapidRuns, name: fish on, for: 3h}
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 2", if_fails: skip}
-  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 2", if_fails: skip}
+  - {do: Cooking/Trout, name: cook the new trout, for: 30m, if_fails: skip}
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 1", if_fails: skip}
   - {do: Fishing/RapidRuns, name: fish on again, for: 8h}
