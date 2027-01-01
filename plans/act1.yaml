@@ -20,14 +20,8 @@ upkeep:
     animals: {Sheep: 2}
     keep_gold: 1000
 steps:
-  # Steel platelegs take Smithing 33 and the platebody 35. Two-handed swords give the most experience for a bar; they
-  # are sold at the end.
-  - {do: Mining/IronOre, name: iron ore for steel, for: 45m, until: {have: {Iron Ore: 285}}}
-  - {do: Smithing/SteelBar, name: steel bars, for: 20m, until: {have: {Steel Bar: 390}}}
-  - {do: Smithing/Steel2HSword, name: Smithing to level 33, for: 10m, until: {level: {Smithing: 33}}}
-  - {do: Smithing/SteelPlatelegs, name: steel platelegs, for: 2m, until: {have: {Steel Platelegs: 1}}}
-  - {run: equip, with: {item: Steel Platelegs}, name: wear the steel platelegs, if_fails: skip}
-  - {do: Smithing/Steel2HSword, name: Smithing to level 35, for: 10m, until: {level: {Smithing: 35}}}
+  # The platebody takes Smithing 35. The first try ran out of time 861 experience short: a sword gives 59.
+  - {do: Smithing/Steel2HSword, name: the rest of Smithing 35, for: 15m, until: {level: {Smithing: 35}}}
   - {do: Smithing/SteelPlatebody, name: steel platebody, for: 2m, until: {have: {Steel Platebody: 1}}}
   - {run: equip, with: {item: Steel Platebody}, name: wear the steel platebody, if_fails: skip}
 
