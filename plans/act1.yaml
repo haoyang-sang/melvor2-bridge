@@ -23,38 +23,66 @@ upkeep:
     buy: [Tree1, Herb3, WillowFishingPole]
     keep_gold: 1000
 steps:
-  # The bosses of quests 7 and 8 need about 35 in Attack, Strength, Defence and Hitpoints. Giant Chickens give about
-  # 6,700 XP an hour with the mallet, and hit for 18 at most. A Sardine heals 53; about 50 are eaten in an hour.
-  - {run: equip, with: {item: Silver Topaz Amulet}, name: wear the amulet, if_fails: skip}
-  - {run: select_food, with: {item: Sardine}, name: sardines to eat}
+  # Pays for the third herb plot. The trout is kept: cooked, it is food for the bosses.
+  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 1", if_fails: skip}
+
+  # The bosses of quests 7 and 8 need about 35 in Attack, Strength, Defence and Hitpoints. Strength is done.
+  # The mallet can only train Strength. A sword can block, which trains Defence: make it, and set that style, now.
+  - do: Smithing/Iron2HSword
+    name: a sword to train Defence
+    for: 5m
+    until: {have: {Iron 2H Sword: 1}}
+  - {run: equip, with: {item: Iron 2H Sword}, name: try the sword}
+  - {run: select_stance, with: {stance: Block}, name: the sword blocks}
+
+  # Giant Chickens hit for 18 at most.
+  - {run: equip, with: {item: Iron Dagger}, name: take a dagger}
+  - {run: equip, with: {item: Copper Shield}, name: and a shield, if_fails: skip}
+  - {run: select_stance, with: {stance: Stab}, name: the dagger stabs}
   - do: Combat/CorruptedFarmlands/GiantChicken
-    name: chickens for Strength
-    for: 3h
-    until: {level: {Strength: 35}}
+    name: chickens for Attack
+    for: 4h
+    until: {level: {Attack: 35}}
+
+  - {run: equip, with: {item: Iron 2H Sword}, name: take the sword}
+  - {run: select_stance, with: {stance: Block}, name: block}
+  - {run: select_food, with: {item: Trout}, name: trout to eat}
+  - do: Combat/CorruptedFarmlands/GiantChicken
+    name: chickens for Defence
+    for: 2h
+    until: {level: {Defence: 20}}
+
+  # Iron armour needs Defence 20. In it a Scarecrow hits for about 21, and gives more XP. It also drops herb seeds.
+  - {do: Smithing/IronPlatebody, name: make the iron platebody, for: 5m, until: {have: {Iron Platebody: 1}}}
+  - {do: Smithing/IronPlatelegs, name: make the iron platelegs, for: 5m, until: {have: {Iron Platelegs: 1}}}
+  - {do: Smithing/IronHelmet, name: make the iron helmet, for: 5m, until: {have: {Iron Helmet: 1}}}
+  - {do: Smithing/IronGloves, name: make the iron gloves, for: 5m, until: {have: {Iron Gloves: 1}}}
+  - {do: Smithing/IronBoots, name: make the iron boots, for: 5m, until: {have: {Iron Boots: 1}}}
+  - {run: equip, with: {item: Iron Platebody}, name: wear the iron platebody, if_fails: skip}
+  - {run: equip, with: {item: Iron Platelegs}, name: wear the iron platelegs, if_fails: skip}
+  - {run: equip, with: {item: Iron Helmet}, name: wear the iron helmet, if_fails: skip}
+  - {run: equip, with: {item: Iron Gloves}, name: wear the iron gloves, if_fails: skip}
+  - {run: equip, with: {item: Iron Boots}, name: wear the iron boots, if_fails: skip}
+  - do: Combat/CorruptedFarmlands/Scarecrow
+    name: scarecrows for Defence
+    for: 4h
+    until: {level: {Defence: 35}}
+
+  - do: Cooking/Trout
+    name: cook trout for the bosses
+    for: 30m
 
   # Then fish, selling the catch every few hours: it pays for the upgrades above. Rapid Runs pays about 14,000 an hour.
   - do: Fishing/RapidRuns
     name: fish on
     for: 3h
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 1", if_fails: skip}
-  - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 1", if_fails: skip}
-  # A dagger trains Attack, at about the same pace.
-  - {run: equip, with: {item: Iron Dagger}, name: take a dagger}
-  - do: Combat/CorruptedFarmlands/GiantChicken
-    name: chickens for Attack
-    for: 4h
-    until: {level: {Attack: 35}}
-  - {run: equip, with: {item: Iron Mallet}, name: take the mallet back, if_fails: skip}
-  - do: Fishing/RapidRuns
-    name: fish on, 2
-    for: 3h
   - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 2", if_fails: skip}
   - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 2", if_fails: skip}
   - do: Fishing/RapidRuns
-    name: fish on, 3
+    name: fish on, 2
     for: 3h
   - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 3", if_fails: skip}
   - {run: sell, with: {item: Raw Trout, quantity: all}, name: "sell the trout, 3", if_fails: skip}
   - do: Fishing/RapidRuns
-    name: fish on, 4
+    name: fish on, 3
     for: 8h
