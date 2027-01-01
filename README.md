@@ -29,7 +29,7 @@ The agent plans, and the mod plays. The agent is needed only to write or change 
    standard feature of the Godot engine. It makes the game start the loader first. The loader loads the game's own code
    unchanged, and then every DLL in the `mods` folder.
 2. `MelvorBridge.dll` is one of those mods. It opens a small web server that only this computer can reach, and writes the
-   port and a new random token to `%APPDATA%\MelvorBridge\connection.json`.
+   port and a random token, made on the first start, to `%APPDATA%\MelvorBridge\connection.json`.
 3. A command waits in a queue and runs between two frames of the game. The mod then calls the function that the game's own
    button calls, checks that the game did it, and answers with the result or the reason it was refused.
 4. About four times a second the mod compares the running step with the plan: is its time up, is a goal reached, did the
