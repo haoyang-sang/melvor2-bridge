@@ -1,5 +1,5 @@
 character: Insubordinate
-goal: "Cakes for quest 7, Herblore and Fletching to 20, then Attack and Defence to 35 for the two bosses"
+goal: "Steel armour and the quest 8 herbs, then fish until the fights are agreed"
 safety:
   min_health: 50
 upkeep:
@@ -7,78 +7,31 @@ upkeep:
     # Farming 25 sets the pace of Act 1: quest 8 burns 200 Mantalyme (level 25) and 200 Sourweed (level 15), 100 to a
     # harvest. Quest 7 needs Strawberries (level 21) for its cakes. The best Farming XP per hour comes first; an Oak
     # Tree gives 799 XP in 8 hours, a bed of Onions 49 in 2.
-    # Pests take a fifth of a Mantalyme harvest. Fertiliser adds 30%: keep the 7 in the bank for the two Mantalyme beds
-    # (set `compost: Fertiliser` shortly before Farming 25), so that 2 harvests are enough and not 3.
+    # Pests take a fifth of a Mantalyme harvest. Fertiliser adds 30%, so that the 2 beds there are seeds for are enough.
+    # There are 1,500 Sourweed in the bank, so the herb beds are kept free for Mantalyme: it is planted the moment
+    # Farming reaches 25.
+    compost: Fertiliser
     plant:
       Allotments: [Strawberry, Lettuce, Onion, Potato]
-      Herbs: [MantalymeHerb, SourweedHerb, PenrilHerb]
+      Herbs: [MantalymeHerb]
       Trees: [OakTree]
       Compost Bins: [Compost]   # 200 Onions make 15 Compost in 24 hours
   ranch:
     animals: {Sheep: 2}
     keep_gold: 1000
-  # Bought as soon as unlocked and affordable: 15,000 gold and 50 Iron Bars. Fewer burned cakes and trout.
-  upgrades:
-    buy: [IronCookstation]
-    keep_gold: 1000
 steps:
-  # Herblore ran out of sticks at 9. The mining potion takes clay instead; from 15 the firemaking potion takes ash.
-  - {do: Mining/Clay, name: clay for potions, for: 20m, until: {have: {Clay: 430}}}
+  # Steel platelegs take Smithing 33 and the platebody 35. Two-handed swords give the most experience for a bar; they
+  # are sold at the end.
+  - {do: Mining/IronOre, name: iron ore for steel, for: 45m, until: {have: {Iron Ore: 285}}}
+  - {do: Smithing/SteelBar, name: steel bars, for: 20m, until: {have: {Steel Bar: 390}}}
+  - {do: Smithing/Steel2HSword, name: Smithing to level 33, for: 10m, until: {level: {Smithing: 33}}}
+  - {do: Smithing/SteelPlatelegs, name: steel platelegs, for: 2m, until: {have: {Steel Platelegs: 1}}}
+  - {run: equip, with: {item: Steel Platelegs}, name: wear the steel platelegs, if_fails: skip}
+  - {do: Smithing/Steel2HSword, name: Smithing to level 35, for: 10m, until: {level: {Smithing: 35}}}
+  - {do: Smithing/SteelPlatebody, name: steel platebody, for: 2m, until: {have: {Steel Platebody: 1}}}
+  - {run: equip, with: {item: Steel Platebody}, name: wear the steel platebody, if_fails: skip}
 
-  # The cakes, and the first step of quest 7. A cake succeeds (69 + Cooking + tools) times in 193. Four of five burned
-  # at 57%; the mitts (30) and the Iron Cookstation (10) make it 82%. The second round only runs if the first fell short.
-  - {do: Hunting/BushlandRabbit, name: a rabbit fur, for: 15m, until: {have: {Rabbit Fur: 1}}}
-  - {do: Beastcrafting/RabbitOvenMitts, name: oven mitts, for: 2m, until: {have: {Rabbit Oven Mitts: 1}}}
-  - {run: equip, with: {item: Rabbit Oven Mitts}, name: wear the oven mitts, if_fails: skip}
-  - {do: Thieving/CookingStall, name: steal more cake bases, for: 40m, until: {have: {Cake Base: 7}}}
-  - {do: Cooking/StrawberryCake, name: bake the cakes, for: 5m, until: {have: {Strawberry Cake: 5}}}
-  - {do: Thieving/CookingStall, name: more cake bases if needed, for: 40m, until: {have: {Cake Base: 5, Strawberry Cake: 5}}}
-  - {do: Cooking/StrawberryCake, name: bake the last cakes if needed, for: 5m, until: {have: {Strawberry Cake: 5}}, if_fails: skip}
-  - {run: quest_do, with: {quest: MQ7}, name: hand in the cakes, if_fails: skip}
-
-  - {do: Herblore/MiningPotionP1A, name: Herblore to level 15, for: 35m, until: {level: {Herblore: 15}}}
-  - {do: Herblore/FiremakingPotionP1A, name: Herblore to level 20, for: 35m, until: {level: {Herblore: 20}}}
-  - {do: Smithing/IronArrowtips, name: last arrowtips, for: 5m, until: {have: {Iron Arrowtips: 160}}}
-  - {do: Fletching/IronArrows, name: Fletching to level 20, for: 10m, until: {level: {Fletching: 20}}}
-  - {do: Astrology/Terra, name: Astrology to 25, for: 45m, until: {level: {Astrology: 25}}}
-
-  # Attack and Defence to 35 for the bosses. Scarecrows hit for 21 at most and drop herb seeds.
-  - {do: Smithing/IronPlatebody, name: iron platebody, for: 2m, until: {have: {Iron Platebody: 1}}}
-  - {do: Smithing/IronPlatelegs, name: iron platelegs, for: 2m, until: {have: {Iron Platelegs: 1}}}
-  - {do: Smithing/SteelHelmet, name: steel helmet, for: 2m, until: {have: {Steel Helmet: 1}}}
-  - {do: Smithing/SteelGloves, name: steel gloves, for: 2m, until: {have: {Steel Gloves: 1}}}
-  - {do: Smithing/SteelBoots, name: steel boots, for: 2m, until: {have: {Steel Boots: 1}}}
-  - {do: Smithing/SteelDagger, name: a steel dagger, for: 2m, until: {have: {Steel Dagger: 1}}}
-  - {do: Smithing/SteelDefender, name: steel defender, for: 2m, until: {have: {Steel Defender: 1}}}
-  - {do: Smithing/Steel2HSword, name: steel 2H sword, for: 2m, until: {have: {Steel 2H Sword: 1}}}
-  - {do: Smithing/SteelMallet, name: steel mallet, for: 2m, until: {have: {Steel Mallet: 1}}}
-  - {do: Smithing/IronHelmet, name: iron helmet, for: 2m, until: {have: {Iron Helmet: 1}}}
-  - {do: Smithing/IronGloves, name: iron gloves, for: 2m, until: {have: {Iron Gloves: 1}}}
-  - {do: Smithing/IronBoots, name: iron boots, for: 2m, until: {have: {Iron Boots: 1}}}
-  - {run: equip, with: {item: Iron Platebody}, name: wear the iron platebody, if_fails: skip}
-  - {run: equip, with: {item: Iron Platelegs}, name: wear the iron platelegs, if_fails: skip}
-  - {run: equip, with: {item: Iron Helmet}, name: wear the iron helmet, if_fails: skip}
-  - {run: equip, with: {item: Iron Gloves}, name: wear the iron gloves, if_fails: skip}
-  - {run: equip, with: {item: Iron Boots}, name: wear the iron boots, if_fails: skip}
-  - {run: bury, with: {item: Big Bone, quantity: 400}, name: bury 400 big bones, if_fails: skip}
-  - {run: equip, with: {item: Iron Dagger}, name: iron dagger}
-  - {run: equip, with: {item: Copper Defender}, name: defender in the other hand, if_fails: skip}
-  - {run: select_stance, with: {stance: Stab}, name: dagger trains attack}
-  - {do: Combat/CorruptedFarmlands/Scarecrow, name: Attack to 30, for: 1h15m, until: {level: {Attack: 30}}}
-  - {run: equip, with: {item: Steel 2H Sword}, name: steel sword}
-  - {run: select_stance, with: {stance: Block}, name: steel sword trains defence}
-  - {do: Combat/CorruptedFarmlands/Scarecrow, name: Defence to 30, for: 1h15m, until: {level: {Defence: 30}}}
-  - {run: equip, with: {item: Steel Helmet}, name: wear the steel helmet, if_fails: skip}
-  - {run: equip, with: {item: Steel Gloves}, name: wear the steel gloves, if_fails: skip}
-  - {run: equip, with: {item: Steel Boots}, name: wear the steel boots, if_fails: skip}
-  - {do: Combat/CorruptedFarmlands/Scarecrow, name: Defence to 35, for: 1h15m, until: {level: {Defence: 35}}}
-  - {run: equip, with: {item: Steel Dagger}, name: steel dagger}
-  - {run: equip, with: {item: Steel Defender}, name: steel defender in the other hand, if_fails: skip}
-  - {run: select_stance, with: {stance: Stab}, name: steel dagger trains attack}
-  - {do: Combat/CorruptedFarmlands/Scarecrow, name: Attack to 35, for: 1h15m, until: {level: {Attack: 35}}}
-
-  # The bosses are not in this plan. Fish until they are: salmon for gold, trout to eat.
-  - {do: Fishing/RapidRuns, name: fish on, for: 3h}
-  - {do: Cooking/Trout, name: cook the new trout, for: 30m, if_fails: skip}
-  - {run: sell, with: {item: Raw Salmon, quantity: all}, name: "sell the salmon, 1", if_fails: skip}
-  - {do: Fishing/RapidRuns, name: fish on again, for: 8h}
+  # Trout is the food for the bosses, the salmon pays for things. Nothing here can hurt the character.
+  - {do: Fishing/RapidRuns, name: fish for the bosses, for: 3h}
+  - {do: Cooking/Trout, name: cook the trout, for: 30m, if_fails: skip}
+  - {do: Fishing/RapidRuns, name: fish on, for: 8h}
