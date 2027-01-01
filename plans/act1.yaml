@@ -17,25 +17,25 @@ upkeep:
   ranch:
     animals: {Sheep: 2}
     keep_gold: 1000
-  # Bought as soon as unlocked and affordable, the first one saved for first: a tree plot (Farming 15, 100,000), a third
-  # herb plot (Farming 20, 60,000), and a pole that doubles 1 more catch in 50 (15,000 and 45 Willow Logs).
+  # Bought as soon as unlocked and affordable: 15,000 gold and 50 Iron Bars. Fewer burned cakes and trout.
   upgrades:
-    buy: [Tree1, Herb3, WillowFishingPole]
+    buy: [IronCookstation]
     keep_gold: 1000
 steps:
-  # Steel for a boss weapon, until the strawberries are ripe (a little after 6:10).
-  - {do: Mining/IronOre, name: iron ore, for: 30m, until: {have: {Iron Ore: 300}}}
-  - {do: Smithing/SteelBar, name: steel bars, for: 20m, until: {have: {Steel Bar: 300}}}
-  - {do: Smithing/SteelDagger, name: Smithing to 27, for: 15m, until: {level: {Smithing: 27}}}
-  - {do: Smithing/SteelScimitar, name: Smithing to 31, for: 30m, until: {level: {Smithing: 31}}}
-
-  # The cakes, and the first step of quest 7.
-  - {do: Fishing/RapidRuns, name: fish until the strawberries are ripe, for: 2h, until: {have: {Strawberry: 40}}}
-  - {do: Cooking/StrawberryCake, name: five strawberry cakes, for: 5m, until: {have: {Strawberry Cake: 5}}}
-  - {run: quest_do, with: {quest: MQ7}, name: hand in the cakes, if_fails: skip}
-
   # Herblore ran out of sticks at 9. The mining potion takes clay instead; from 15 the firemaking potion takes ash.
   - {do: Mining/Clay, name: clay for potions, for: 20m, until: {have: {Clay: 430}}}
+
+  # The cakes, and the first step of quest 7. A cake succeeds (69 + Cooking + tools) times in 193. Four of five burned
+  # at 57%; the mitts (30) and the Iron Cookstation (10) make it 82%. The second round only runs if the first fell short.
+  - {do: Hunting/BushlandRabbit, name: a rabbit fur, for: 15m, until: {have: {Rabbit Fur: 1}}}
+  - {do: Beastcrafting/RabbitOvenMitts, name: oven mitts, for: 2m, until: {have: {Rabbit Oven Mitts: 1}}}
+  - {run: equip, with: {item: Rabbit Oven Mitts}, name: wear the oven mitts, if_fails: skip}
+  - {do: Thieving/CookingStall, name: steal more cake bases, for: 40m, until: {have: {Cake Base: 7}}}
+  - {do: Cooking/StrawberryCake, name: bake the cakes, for: 5m, until: {have: {Strawberry Cake: 5}}}
+  - {do: Thieving/CookingStall, name: more cake bases if needed, for: 40m, until: {have: {Cake Base: 5, Strawberry Cake: 5}}}
+  - {do: Cooking/StrawberryCake, name: bake the last cakes if needed, for: 5m, until: {have: {Strawberry Cake: 5}}, if_fails: skip}
+  - {run: quest_do, with: {quest: MQ7}, name: hand in the cakes, if_fails: skip}
+
   - {do: Herblore/MiningPotionP1A, name: Herblore to level 15, for: 35m, until: {level: {Herblore: 15}}}
   - {do: Herblore/FiremakingPotionP1A, name: Herblore to level 20, for: 35m, until: {level: {Herblore: 20}}}
   - {do: Smithing/IronArrowtips, name: last arrowtips, for: 5m, until: {have: {Iron Arrowtips: 160}}}
