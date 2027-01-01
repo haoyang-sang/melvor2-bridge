@@ -48,6 +48,8 @@ COMMANDS = {
     "prayer": ("Switch a prayer on or off.", {"id": p(S, "Prayer id")},
                {"enabled": p(B, "true for on, false for off (default: the other way than it is)")}, True),
     "spell": ("Select a spell.", {"id": p(S, "Spell id")}, {}, True),
+    "imbue": ("Select an imbuement, which costs runes on every attack. It works only with a weapon of its own element. "
+              "'equipment' lists them for the weapon in hand.", {"id": p(S, "Imbuement id, e.g. FractureI, or none")}, {}, True),
     "farm_do": ("Work on farm plots.",
                 {"do": p(S, "harvest, water, compost, plant or buy"), "plot": p(S, 'Plot id, or "all"')},
                 {"recipe": p(S, "For plant: recipe id from 'farm'")}, True),

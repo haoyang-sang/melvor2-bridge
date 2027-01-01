@@ -57,6 +57,7 @@ public static partial class PlanParser
         ["loadout"] = [("id", Arg.Text, true)],
         ["prayer"] = [("id", Arg.Text, true), ("enabled", Arg.Flag, true)],
         ["spell"] = [("id", Arg.Text, true)],
+        ["imbue"] = [("id", Arg.Text, true)],
         ["farm_do"] = [("do", Arg.Text, true), ("plot", Arg.Text, true), ("recipe", Arg.Text, false)],
         ["ranch_do"] = [("do", Arg.Text, true), ("land", Arg.Text, true), ("with", Arg.Text, false)],
         ["quest_do"] = [("quest", Arg.Text, true)],

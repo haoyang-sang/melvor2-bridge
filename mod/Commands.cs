@@ -7,6 +7,7 @@ using GamesByMalcs.Melvor2.Components.Toolbelt;
 using GamesByMalcs.Melvor2.Components.ToolbeltEquipping;
 using GamesByMalcs.Melvor2.Core.InventoryWalletTransactions;
 using GamesByMalcs.Melvor2.Data.Items;
+using GamesByMalcs.Melvor2.Components.MagicSpells;
 using GamesByMalcs.Melvor2.Entities.Combat;
 using GamesByMalcs.Melvor2.Entities.Farming;
 using GamesByMalcs.Melvor2.Entities.Fishing;
@@ -81,6 +82,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             "loadout" => Loadout(w, a.Need("id")),
             "prayer" => Prayer(w, a.Need("id"), a.Maybe("enabled")),
             "spell" => Spell(w, a.Need("id")),
+            "imbue" => Imbue(w, a.Need("id")),
             "farm_do" => FarmDo(w, a),
             "ranch_do" => Husbandry.RanchDo(w, a.Need("do"), a.Need("land"), a.Text("with")),
             "quest_do" => Quests.Do(w, a.Need("quest")),
@@ -211,6 +213,8 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
             loadouts = cb.Loadouts.ActiveLoadouts.Values.Select(l => new { id = l.Data.LocalId, name = $"{l.Name}", unlocked = l.IsUnlocked, current = ReferenceEquals(l, cb.Loadouts.CurrentLoadout) }),
             prayers = cb.Prayer.ActivePrayers.Values.Where(p => p.UnlockRequirements.AreMet).Select(p => new { id = p.Data.LocalId, name = $"{p.DisplayName}", on = cb.Prayer.IsPrayerSelected(p.Data) }),
             spells = cb.MagicSpells.ActiveSpells.Values.Where(s => s.IsAvailable).Select(s => new { id = s.Data.LocalId, name = $"{s.Data.DisplayName}", on = s.IsSelected }),
+            // Only those of the element of the weapon in hand: the game takes no other.
+            imbuements = cb.MagicSpells.ActiveImbuements.Values.Where(i => i.IsAvailable).Select(i => new { id = i.Data.LocalId, name = $"{i.Data.DisplayName}", unlocked = i.Data.UnlockRequirements.AreMet, on = i.IsSelected }),
         };
     }
 
@@ -352,6 +356,7 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
                 case "loadout": arg = "id"; Named(w.Combat.Loadouts.ActiveLoadouts.Values, x => x.Data.LocalId, a.Need("id"), "loadout"); break;
                 case "prayer": arg = "id"; Named(w.Combat.Prayer.ActivePrayers.Values, x => x.Data.LocalId, a.Need("id"), "prayer"); break;
                 case "spell": arg = "id"; Named(w.Combat.MagicSpells.ActiveSpells.Values, x => x.Data.LocalId, a.Need("id"), "spell"); break;
+                case "imbue": arg = "id"; if (!IsNone(a.Need("id"))) FindImbuement(w, a.Need("id")); break;
                 case "quest_do": arg = "quest"; Quests.Find(w, a.Need("quest")); break;
                 case "select_bait": arg = "item"; BaitItem(w, a); break;
                 case "select_stance": arg = "stance"; FindStance(w, a.Need("stance"), anyWeapon: true); break;
@@ -532,6 +537,26 @@ public sealed class Commands(Guard guard, PlanRunner runner, Func<PlanGame?> liv
         // The game ignores a spell whose level is not reached, without a word. It has to be seen to take it.
         w.Combat.MagicSpells.SelectSpell(s.Data);
         return w.Combat.MagicSpells.SelectedSpell?.Data == s.Data ? new { spell = s.Data.LocalId } : throw Refused($"The game did not take {s.Data.LocalId}: its Magic level is not reached yet");
+    }
+
+    static bool IsNone(string id) => id.Equals("none", StringComparison.OrdinalIgnoreCase);
+
+    static ActiveImbuement FindImbuement(World w, string id) => Named(w.Combat.MagicSpells.ActiveImbuements.Values, x => x.Data.LocalId, id, "imbuement");
+
+    /// <summary>An imbuement gives every attack a chance of an effect and costs runes each time. 'none' takes it off.</summary>
+    static object Imbue(World w, string id)
+    {
+        var magic = w.Combat.MagicSpells;
+        if (IsNone(id))
+        {
+            magic.DeselectImbuement();
+            return new { imbuement = (string?)null };
+        }
+        var i = FindImbuement(w, id);
+        if (!i.IsAvailable) throw Refused($"{i.Data.LocalId} needs a weapon of the element {i.Data.Element.LocalId}");
+        // Like a spell, the game ignores one that is still locked, without a word.
+        magic.SelectImbuement(i.Data);
+        return magic.SelectedImbuement == i ? new { imbuement = (string?)i.Data.LocalId } : throw Refused($"The game did not take {i.Data.LocalId}: its Magic level is not reached yet");
     }
 
     static Item BaitItem(World w, Args a) => FindItem(w, a.Need("item")) is var item && w.Entity<FishingEntity>().BaitComponent.BaitItems.Contains(item)

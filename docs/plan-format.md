@@ -58,6 +58,7 @@ best kind that is there.
 | `equip` | `item`, optional `slot`, optional `quantity`. Tools (gloves, axes) go on the toolbelt of their skill |
 | `unequip` | `slot` |
 | `loadout`, `spell` | `id` |
+| `imbue` | `id`: an imbuement such as `FractureI`, or `none`. It works only with a weapon of its own element (Fracture: an Earth wand or staff) and costs runes on every attack |
 | `prayer` | `id`, `enabled` (true or false) |
 | `farm_do` | `do` (harvest, water, compost, plant or buy), `plot` (an id or `all`), `recipe` for plant |
 | `ranch_do` | `do` (buy_land, build, add, pet or repair), `land` (an id from `melvor2 ranch`), `with`: the pen to build or upgrade to, or the animal to add |

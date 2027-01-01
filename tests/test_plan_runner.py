@@ -613,6 +613,12 @@ class ControlTest(PlanCase):
 
 
 class CommandStepTest(PlanCase):
+    def test_an_imbuement_can_be_chosen(self):
+        self.apply(plan({"run": "imbue", "with": {"id": "FractureI"}}, OAK))
+        self.advance(2)
+        self.assertTrue(any("imbue" in c and "FractureI" in c for c in self.calls()), self.calls())
+        self.assertIn("steps[0].with.id", self.problems(plan({"run": "imbue", "with": {}}, OAK)))
+
     def test_the_attack_style_can_be_chosen(self):
         self.apply(plan({"run": "select_stance", "with": {"stance": "Block"}}, OAK))
         self.advance(2)
