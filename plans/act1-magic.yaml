@@ -1,0 +1,47 @@
+# Goes after act1.yaml. Not applied yet: about 3 hours of fights, so the game has to stay open and the PC awake.
+character: Insubordinate
+goal: "Magic 34, for the Fracture imbuement against the Tainted Treant"
+safety:
+  # Neither enemy here hits for more than 26 of 400 health.
+  min_health: 50
+upkeep:
+  farm:
+    # Farming 25 sets the pace of Act 1: quest 8 burns 200 Mantalyme (level 25) and 200 Sourweed (level 15), 100 to a
+    # harvest. Quest 7 needs Strawberries (level 21) for its cakes. The best Farming XP per hour comes first; an Oak
+    # Tree gives 799 XP in 8 hours, a bed of Onions 49 in 2.
+    # Pests take a fifth of a Mantalyme harvest. Fertiliser adds 30%, so that the 2 beds there are seeds for are enough.
+    # All three beds got Mantalyme at 14:48 on 1 January, ripe at 18:48. Its seeds are used up; Sourweed comes after it.
+    compost: Fertiliser
+    plant:
+      Allotments: [Strawberry, Lettuce, Onion, Potato]
+      Herbs: [MantalymeHerb, SourweedHerb, PenrilHerb]
+      Trees: [OakTree]
+      Compost Bins: [Compost]   # 200 Onions make 15 Compost in 24 hours
+  ranch:
+    animals: {Sheep: 2}
+    keep_gold: 1000
+  # The bank was at 159 of 160, and the Mantalyme needs a slot of its own. 20 more slots cost 5,000 gold.
+  upgrades:
+    buy: [BankSpaceFiremaking1, RunecraftingStationI]
+    keep_gold: 1000
+steps:
+  # Steel armour costs 37 magic attack bonus, so it comes off. Jewellery stays on.
+  - {run: select_food, with: {item: Trout, for: Combat}, name: trout}
+  - {run: equip, with: {item: Earth Wand}, name: earth wand}
+  - {run: unequip, with: {slot: Helmet}, name: helmet off, if_fails: skip}
+  - {run: unequip, with: {slot: Torso}, name: platebody off, if_fails: skip}
+  - {run: unequip, with: {slot: Legs}, name: platelegs off, if_fails: skip}
+  - {run: unequip, with: {slot: Gloves}, name: gloves off, if_fails: skip}
+  - {run: unequip, with: {slot: Boots}, name: boots off, if_fails: skip}
+  - {run: select_stance, with: {stance: Offensive}, name: wand trains magic}
+  - {run: spell, with: {id: EarthStrike}, name: earth strike}
+  - {do: Combat/CorruptedFarmlands/GiantChicken, name: Magic to 20, for: 1h, until: {level: {Magic: 20}}}
+  - {run: equip, with: {item: Air Staff}, name: air staff}
+  - {run: select_stance, with: {stance: Offensive}, name: air staff trains magic}
+  - {run: spell, with: {id: AirBolt}, name: air bolt}
+  - {do: Combat/GolbinForest/Hobgolbin, name: Magic to 24, for: 45m, until: {level: {Magic: 24}}}
+  - {run: equip, with: {item: Earth Staff}, name: earth staff}
+  - {run: select_stance, with: {stance: Offensive}, name: earth staff trains magic}
+  - {run: spell, with: {id: EarthBolt}, name: earth bolt}
+  - {do: Combat/GolbinForest/Hobgolbin, name: Magic to 34, for: 2h45m, until: {level: {Magic: 34}}}
+  - {do: Fishing/RapidRuns, name: fish on, for: 8h}
