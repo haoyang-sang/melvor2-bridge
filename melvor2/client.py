@@ -9,6 +9,7 @@ import urllib.request
 
 WINDOWS_CURL = "/mnt/c/Windows/System32/curl.exe"
 TIMEOUT = 20
+MAX_REQUEST = 1024 * 1024  # the mod reads no more
 
 
 class BridgeError(Exception):
@@ -47,6 +48,8 @@ class Client:
         except (OSError, ValueError, KeyError) as e:
             raise BridgeError("not_connected", f"Cannot read {path}: {e}") from e
         body = json.dumps({"cmd": cmd, "args": {k: v for k, v in args.items() if v is not None}})
+        if len(body) > MAX_REQUEST:
+            raise BridgeError("too_large", f"The request is larger than {MAX_REQUEST // 1024} KB")
         # WSL2 cannot reach the Windows localhost, but Windows' own curl can.
         raw = self._curl(url, token, body) if path.startswith("/mnt/") else self._http(url, token, body)
         try:

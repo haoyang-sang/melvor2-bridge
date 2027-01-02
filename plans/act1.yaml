@@ -1,0 +1,50 @@
+character: Insubordinate
+goal: "The last runes for Magic 34, then food for the bosses"
+safety:
+  # 80, not 50: the Tainted Treant hits for up to 125 of 360 health. One blow must never be enough.
+  min_health: 80
+upkeep:
+  farm:
+    # Farming 25 sets the pace of Act 1: quest 8 burns 200 Mantalyme (level 25) and 200 Sourweed (level 15), 100 to a
+    # harvest. Quest 7 needs Strawberries (level 21) for its cakes. The best Farming XP per hour comes first; an Oak
+    # Tree gives 799 XP in 8 hours, a bed of Onions 49 in 2.
+    # Pests take a fifth of a Mantalyme harvest. Fertiliser adds 30%, so that the 2 beds there are seeds for are enough.
+    # All three beds got Mantalyme at 14:48 on 1 January, ripe at 18:48. Its seeds are used up; Sourweed comes after it.
+    compost: Fertiliser
+    plant:
+      Allotments: [Strawberry, Lettuce, Onion, Potato]
+      Herbs: [MantalymeHerb, SourweedHerb, PenrilHerb]
+      Trees: [OakTree]
+      Compost Bins: [Compost]   # 200 Onions make 15 Compost in 24 hours
+  ranch:
+    animals: {Sheep: 2}
+    keep_gold: 1000
+  # The bank was at 159 of 160, and the Mantalyme needs a slot of its own. 20 more slots cost 5,000 gold.
+  upgrades:
+    buy: [BankSpaceFiremaking1, RunecraftingStationI]
+    keep_gold: 1000
+steps:
+  # Nothing from here on can hurt the character.
+  #
+  # Runes, for about 11 hours. The Tainted Treant has 60 armour: every hit loses 60 until one of 120 breaks it, and a
+  # sword reaches about 65. Fracture takes the 60 off, and the next hit breaks the armour. It is an Earth imbuement:
+  # Magic 34, an Earth wand or staff, and an Earth and a Body Rune on every attack.
+  #   Magic 15 to 34: 570 Earth Strikes, 320 Air Bolts, 1,600 Earth Bolts.
+  #   The boss and 5 ordinary Treants (55 armour): about 750 Earth Blasts with Fracture.
+  # Chaos Runes come first: they bring Runecrafting from 26 past 29 (Earth Staff) and 35 (Body Runes).
+  # Done overnight: Attack, Strength and Defence 40, the Earth Staff, and all but the runes below.
+  - {do: Runecrafting/BodyRune, name: body runes, for: 45m, until: {have: {Body Rune: 750}}}
+  - {do: Runecrafting/ChaosRune, name: "chaos runes, 2", for: 30m, until: {have: {Chaos Rune: 3420}}}
+  - {do: Runecrafting/EarthRune, name: "earth runes, 2", for: 3h30m, until: {have: {Earth Rune: 9100}}}
+  # Strikes cost a Mind Rune each. From Magic 5 to 15 it took 567 of them, and 15 to 20 is as far again.
+  - {do: Mining/RuneEssence, name: essence for more mind runes, for: 15m, until: {have: {Rune Essence: 300}}}
+  - {do: Runecrafting/MindRune, name: more mind runes, for: 15m, until: {have: {Mind Rune: 800}}}
+
+  # Food. The Tainted Treant takes up to 284 trout's worth, 5 Treants up to 220 and the Ringleader up to 310; there are
+  # 316. The bread there is makes 128 Chicken Sandwiches (97 healing). Cooking 39 opens Salmon (223), with 377 raw ones
+  # in the bank; the raw chicken gets there in about 2 hours, and heals 34 apiece as well.
+  - {do: Cooking/Bread, name: bread, for: 5m}
+  - {do: Cooking/ChickenSandwich, name: chicken sandwiches, for: 10m}
+  - {do: Cooking/Chicken, name: chicken until Cooking 39, for: 3h, until: {level: {Cooking: 39}}}
+  - {do: Cooking/Salmon, name: cook the salmon, for: 30m}
+  - {do: Fishing/RapidRuns, name: fish on, for: 8h}

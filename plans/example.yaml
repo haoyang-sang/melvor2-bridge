@@ -1,0 +1,15 @@
+# An example plan. Check it against your game before you use it:  melvor2 plan check example.yaml
+# The ids below must match what `melvor2 actions` and `melvor2 bank` list in your game.
+# The format is described in docs/plan-format.md.
+
+character: Insubordinate        # the game's default character name: put your own here
+goal: Oak logs to level 20, then fish until the day is over
+
+steps:
+  - do: Woodcutting/OakTree
+    for: 2h
+    until:
+      level: {Woodcutting: 20}
+
+  - do: Fishing/ShallowPools
+    for: 7d                     # a long last step: a finished plan leaves the character idle

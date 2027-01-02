@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../mod/HttpServer.cs;../../mod/MainThreadQueue.cs;../../mod/BridgeInfo.cs" />
+    <!-- The mod's own files, except those that need the game. -->
+    <Compile Include="../../mod/HttpServer.cs;../../mod/MainThreadQueue.cs;../../mod/BridgeInfo.cs;../../mod/Plans/*.cs" />
   </ItemGroup>
 </Project>

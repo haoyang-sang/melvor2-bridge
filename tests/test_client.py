@@ -10,6 +10,7 @@ from melvor2 import BridgeError, Client, cli, mcp
 from melvor2.commands import COMMANDS
 
 MOD = os.path.join(os.path.dirname(__file__), "..", "mod", "Commands.cs")
+PLAN_MOD = os.path.join(os.path.dirname(__file__), "..", "mod", "Plans", "PlanCommands.cs")
 
 
 class Fake(Client):
@@ -35,7 +36,10 @@ class CommandListTest(unittest.TestCase):
     def test_client_and_mod_know_the_same_commands(self):
         with open(MOD, encoding="utf-8") as f:
             switch = f.read().split("return name switch")[1].split("_ => throw")[0]
-        self.assertEqual(set(re.findall(r'^\s+"(\w+)" =>', switch, re.M)), set(COMMANDS) - {"wait"})
+        with open(PLAN_MOD, encoding="utf-8") as f:
+            plan = re.findall(r'case "(plan_\w+)":', f.read())
+        self.assertEqual(len(plan), 9)
+        self.assertEqual(set(re.findall(r'^\s+"(\w+)" =>', switch, re.M)) | set(plan), set(COMMANDS) - {"wait"})
 
 
 class CliTest(unittest.TestCase):

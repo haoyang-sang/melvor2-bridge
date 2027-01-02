@@ -1,0 +1,26 @@
+character: Insubordinate
+goal: Restock arrows and food (both ran out in the Golbin fight), then fish
+steps:
+  - do: Fletching/ArrowShaft        # 1 Normal Log -> 20
+    for: 5m
+    until: {have: {Arrow Shaft: 300}}
+  - do: Fletching/HeadlessArrows
+    for: 10m
+    until: {have: {Headless Arrows: 300}}
+  - do: Smithing/StoneArrowtips     # 2 Stone -> 10
+    for: 10m
+    until: {have: {Stone Arrowtips: 300}}
+  - do: Fletching/StoneArrows
+    for: 15m
+    until: {have: {Stone Arrows: 300}}
+  - run: equip
+    with: {item: Stone Arrows}
+    if_fails: skip
+  - do: Cooking/Sardine             # 53 healing each, 537 raw in the bank
+    for: 1h
+    until: {have: {Sardine: 400}}
+  - run: select_food
+    with: {item: Sardine, for: Combat}
+    if_fails: skip
+  - do: Fishing/WindsweptShores
+    for: 2h

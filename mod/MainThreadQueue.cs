@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 
 namespace MelvorBridge;
 
@@ -14,6 +15,8 @@ public sealed class RetryException(string reason) : Exception(reason);
 /// <summary>
 /// Runs work on the game's main thread, the only thread that may touch the game. A job that ran out of time is
 /// abandoned before it starts, so a caller that was told "timeout" never sees the command happen later.
+/// The result is turned into JSON there too: what a command returns may still read the game (or the request) while
+/// it is written out, and must not do that on another thread or after the request is gone.
 /// </summary>
 public sealed class MainThreadQueue
 {
@@ -21,7 +24,7 @@ public sealed class MainThreadQueue
     {
         public readonly Func<object?> Work = work;
         public readonly DateTime Deadline = deadline;
-        public readonly TaskCompletionSource<object?> Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource<JsonElement> Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public string? RetryReason;
         int _claimed;
         public bool Claim() => Interlocked.CompareExchange(ref _claimed, 1, 0) == 0;
@@ -30,7 +33,7 @@ public sealed class MainThreadQueue
 
     readonly ConcurrentQueue<Job> _jobs = new();
 
-    public async Task<object?> Run(Func<object?> work, TimeSpan timeout)
+    public async Task<JsonElement> Run(Func<object?> work, TimeSpan timeout)
     {
         var job = new Job(work, DateTime.UtcNow + timeout);
         _jobs.Enqueue(job);
@@ -49,7 +52,7 @@ public sealed class MainThreadQueue
         for (int n = _jobs.Count; n > 0 && _jobs.TryDequeue(out Job? job); n--)
         {
             if (!job.Claim()) continue;
-            try { job.Done.SetResult(job.Work()); }
+            try { job.Done.SetResult(JsonSerializer.SerializeToElement(job.Work(), HttpServer.Json)); }
             catch (RetryException e)
             {
                 job.RetryReason = e.Message;

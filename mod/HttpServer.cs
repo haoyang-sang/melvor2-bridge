@@ -10,10 +10,11 @@ namespace MelvorBridge;
 /// A small HTTP/1.1 server on 127.0.0.1. GET /health needs no token; POST /call does.
 /// Browser pages cannot use it: any request with an Origin header or a foreign Host is refused.
 /// </summary>
-public sealed class HttpServer(string token, Func<string, JsonElement, Task<object?>> call)
+public sealed class HttpServer(string token, Func<string, JsonElement, Task<JsonElement>> call)
 {
-    const int MaxHeader = 16 * 1024, MaxBody = 256 * 1024;
-    static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    // The largest request is a plan file of 64 KB, sent as data and as its text, with up to six characters for one.
+    const int MaxHeader = 16 * 1024, MaxBody = 1024 * 1024;
+    internal static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     readonly byte[] _token = Encoding.ASCII.GetBytes(token);
     readonly SemaphoreSlim _slots = new(16);
     int _port;
@@ -90,8 +91,9 @@ public sealed class HttpServer(string token, Func<string, JsonElement, Task<obje
         }
         if (headers.ContainsKey("Transfer-Encoding")) throw new CommandException("bad_request", "Send a Content-Length");
         int length = 0;
-        if (headers.TryGetValue("Content-Length", out string? text) && (!int.TryParse(text, out length) || length < 0 || length > MaxBody))
+        if (headers.TryGetValue("Content-Length", out string? text) && (!int.TryParse(text, out length) || length < 0))
             throw new CommandException("bad_request", "Bad Content-Length");
+        if (length > MaxBody) throw new CommandException("too_large", $"The request is larger than {MaxBody / 1024} KB");
         var body = new byte[length];
         int early = Math.Min(length, have - end - 4);
         buffer.AsSpan(end + 4, early).CopyTo(body);
@@ -126,6 +128,6 @@ public sealed class HttpServer(string token, Func<string, JsonElement, Task<obje
     static (int, object) Error(string code, string message) => (code switch
     {
         "bad_request" => 400, "unauthorized" => 401, "forbidden" => 403, "not_found" => 404,
-        "refused" => 409, "not_ready" => 503, "timeout" => 504, _ => 500,
+        "refused" => 409, "too_large" => 413, "invalid_plan" => 422, "not_ready" => 503, "timeout" => 504, _ => 500,
     }, new { ok = false, error = new { code, message } });
 }

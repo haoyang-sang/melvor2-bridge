@@ -1,0 +1,42 @@
+character: Insubordinate
+goal: Runecrafting 5, 100 Basic Bait, Firemaking 15, each the cheapest way; then finish the food and fish
+steps:
+  # Runecrafting 3 -> 5 needs 123 XP. Air Wand: 17 XP each against 2 XP for a rune, about 8 wands from bank stock.
+  - do: Runecrafting/AirWand
+    for: 2m
+    until: {level: {Runecrafting: 5}}
+
+  # 100 bait = 13 good crafts of 1 Raw Shrimp + 1 Raw Sardine -> 8. 20 shrimp leaves room for burnt ones.
+  # Shallow Pools gives only shrimp: about 7.5s each (Calm Shallows: 20s).
+  - do: Fishing/ShallowPools
+    for: 15m
+    until: {have: {Raw Shrimp: 20}}
+  - do: Cooking/BasicBait
+    for: 5m
+    until: {have: {Basic Bait: 100}}
+
+  # Firemaking 6 -> 15 needs 1871 XP. Normal Logs from the bank up to 10, then oak (15 XP per 6s against 6 per 4s).
+  # Cutting the oak makes it as long as burning Normal Logs all the way, but adds about 670 Woodcutting XP.
+  - do: Firemaking/NormalLog
+    for: 30m
+    until: {level: {Firemaking: 10}}
+  - do: Woodcutting/OakTree
+    for: 20m
+    until: {have: {Oak Log: 84}}
+  - do: Firemaking/OakLog
+    for: 30m
+    until: {level: {Firemaking: 15}}
+  - do: Firemaking/NormalLog        # only if the oak did not quite reach it
+    name: top up Firemaking
+    for: 30m
+    until: {level: {Firemaking: 15}}
+
+  - do: Cooking/Sardine
+    for: 1h
+    until: {have: {Sardine: 400}}
+  - run: select_food
+    with: {item: Sardine, for: Combat}
+    if_fails: skip
+  # Pier Walk: about 2.8 XP and 3.0 GP per second, Windswept Shores 2.4 and 2.4.
+  - do: Fishing/PierWalk
+    for: 2h
